@@ -51,10 +51,13 @@ public class CreatorSearchService {
     private final PortfolioItemRepository portfolio;
     private final UserService users;
     private final CreatorTrackRecord track;
+    private final com.webinger.collab.chat.service.ChatService chat;
     private final Clock clock;
 
     public CreatorSearchService(CreatorProfileRepository profiles, SocialAccountRepository socials, PackageRepository packages, PortfolioItemRepository portfolio,
-            UserService users, CreatorTrackRecord track, Clock clock) {
+            UserService users, CreatorTrackRecord track, Clock clock,
+            @org.springframework.context.annotation.Lazy com.webinger.collab.chat.service.ChatService chat) {
+        this.chat = chat;
         this.profiles = profiles;
         this.socials = socials;
         this.packages = packages;
@@ -249,7 +252,7 @@ public class CreatorSearchService {
                 record.completedOrders(),
                 record.typicalAcceptHours(),
                 CreatorService.availabilityOf(p, today),
-                null, // myInquiryId: chat module (pre-booking inquiries)
+                viewer != null && viewer.role() == Role.BRAND ? chat.inquiryIdBetween(viewer.userId(), p.getUserId()) : null,
                 p.getBio(),
                 List.copyOf(p.getLanguages()),
                 p.getCoverUrls().stream().limit(3).toList(),

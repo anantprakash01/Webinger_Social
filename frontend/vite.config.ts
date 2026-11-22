@@ -28,7 +28,7 @@ export default defineConfig({
   server: {
     port: 5173,
     // Phase 1: forward API calls to Spring Boot running on 8080
-    proxy: { '/api': 'http://localhost:8080', '/ws': { target: 'ws://localhost:8080', ws: true } },
+    proxy: { '/api': 'http://localhost:8080', '/ws': { target: 'ws://localhost:8080', ws: true, rewrite: (p) => `/api/v1${p}` } },
   },
   test: {
     environment: 'jsdom',

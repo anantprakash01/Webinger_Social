@@ -50,7 +50,8 @@ public class DemoDataSeeder implements ApplicationRunner {
 
     public DemoDataSeeder(UserRepository users, BrandProfileRepository brands, CreatorProfileRepository creators, PasswordEncoder passwords, Clock clock,
             SocialAccountRepository socials, PackageRepository packages, PortfolioItemRepository portfolio, PayoutAccountRepository payouts, OrderService orders,
-            PaymentService payments, PayoutService payoutService) {
+            PaymentService payments, PayoutService payoutService,
+            com.webinger.collab.chat.service.ChatService chat) {
         this.payoutService = payoutService;
         this.users = users;
         this.brands = brands;
@@ -59,7 +60,7 @@ public class DemoDataSeeder implements ApplicationRunner {
         this.clock = clock;
         this.packages = packages;
         this.creatorData = new CreatorDemoData(users, creators, socials, packages, portfolio, payouts);
-        this.orderData = new OrderDemoData(orders, payments);
+        this.orderData = new OrderDemoData(orders, payments, chat);
     }
 
     @Override

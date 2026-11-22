@@ -101,12 +101,17 @@ public class OrderService {
     private final PaymentService payments;
     private final LedgerService ledger;
     private final IdempotencyService idempotency;
+    private final org.springframework.context.ApplicationEventPublisher publisher;
+    private final com.webinger.collab.chat.service.ChatService chat;
     private final TransactionTemplate tx;
     private final Clock clock;
 
     public OrderService(OrderRepository orders, OrderBriefRepository briefs, OrderEventRepository events, DeliveryRepository deliveries, DisputeRepository disputes,
             ReviewRepository reviews, CreatorService creators, PayoutAccountService payoutAccounts, BrandService brands, UserService users, FeeService fees,
-            PaymentService payments, LedgerService ledger, IdempotencyService idempotency, PlatformTransactionManager txManager, Clock clock) {
+            PaymentService payments, LedgerService ledger, IdempotencyService idempotency, PlatformTransactionManager txManager, Clock clock,
+            org.springframework.context.ApplicationEventPublisher publisher, @org.springframework.context.annotation.Lazy com.webinger.collab.chat.service.ChatService chat) {
+        this.publisher = publisher;
+        this.chat = chat;
         this.idempotency = idempotency;
         this.orders = orders;
         this.briefs = briefs;
@@ -288,6 +293,7 @@ public class OrderService {
         o.setRazorpayPaymentId(razorpayPaymentId);
         orders.save(o);
         events.save(new OrderEvent(o.getId(), "CREATE", null, Status.PENDING_ACCEPTANCE.name(), state.brandUserId(), null, now));
+        publish(o, "CREATE", state.brandUserId(), null);
         OrderBrief b = new OrderBrief();
         b.setOrderId(o.getId());
         writeBrief(b, brief, now);
@@ -331,6 +337,15 @@ public class OrderService {
         return new Created(o.getPublicId(), o.getStatus().name(), o.getPriceCents(), o.getBrandFeeCents(), m.totalCents(), m.paidCents(), o.getCurrency(), o.getAcceptBy());
     }
 
+    /** Tells other modules about an order event (notifications, the chat thread for a new order). */
+    private void publish(Order o, String type, Long actorId, String note) {
+        Map<Long, BrandInfo> b = brands.infoOf(List.of(o.getBrandUserId()));
+        CreatorProfile c = creators.profilesOfUsers(List.of(o.getCreatorUserId())).get(o.getCreatorUserId());
+        OrderAmounts m = o.amounts();
+        publisher.publishEvent(new OrderChanged(o.getPublicId(), type, actorId, note, o.getBrandUserId(), o.getCreatorUserId(), o.getTitle(), brandParty(o.getBrandUserId(), b).name(),
+                creatorParty(c).name(), m.creatorPayoutCents(), m.totalCents(), o.getPaymentRefundedCents()));
+    }
+
     // ---------- Transitions ----------
 
     /** Runs one machine transition and stores everything it produced: state, event, ledger, payment action, dispute. */
@@ -339,6 +354,7 @@ public class OrderService {
         o.apply(r.order(), now);
         orders.saveAndFlush(o); // the @Version check happens here: approve and auto-approve cannot both win
         events.save(new OrderEvent(o.getId(), r.type().name(), r.from().name(), r.to().name(), actor.userId(), r.note(), now));
+        publish(o, r.type().name(), actor.userId(), r.note());
         User actingUser = actor.userId() == null ? null : users.get(actor.userId());
         ledger.post(o.getPublicId(), r.memo(), r.lines(), o.getCreatorUserId(), actingUser);
         if (r.paymentAction() != null) {
@@ -594,7 +610,7 @@ public class OrderService {
         String packageId = o.getPackageId() == null ? null : creators.packagePublicId(o.getPackageId());
         List<AddonDto> addons = o.getAddons().stream().map(a -> new AddonDto(a.getAddonId(), a.getKind(), a.getTitle(), a.getPriceCents(), a.getUsageDays(), a.getRushDays()))
                 .toList();
-        return Detail.of(s, packageId, null, "", List.copyOf(o.getDeliverables()), o.getDeliveryDays(),
+        return Detail.of(s, packageId, null, chat.conversationIdOfOrder(o.getId()), List.copyOf(o.getDeliverables()), o.getDeliveryDays(),
                 new OrderDtos.Payment(o.getPaymentStatus().name(), o.getPaymentAmountCents(), o.getPaymentRefundedCents(), o.getPaymentMethod(), o.getPaymentMethodLabel()),
                 o.getAcceptBy(), o.getDueAt(), o.getReviewBy(), o.getRevisionCount(), o.getMaxRevisions(), brief, delivered, timeline, dispute,
                 review == null ? null : toReview(review), actionsFor(o, me, ctx.actor(), ctx.now(), review), ctx.now(), parties, addons, o.getUsageRights());

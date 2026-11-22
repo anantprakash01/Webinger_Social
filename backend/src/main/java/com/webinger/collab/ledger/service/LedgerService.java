@@ -45,7 +45,7 @@ public class LedgerService {
             entries.save(new LedgerEntry(txnId, ref, l.account(), l.debitCents(), l.creditCents(), l.account() == Account.CREATOR_BALANCE ? creatorUserId : null, memo, now));
         }
         long amount = kept.stream().mapToLong(Line::debitCents).sum();
-        audit.record(actor, "MONEY_MOVEMENT", ref.startsWith("payout_") ? "PAYOUT" : "ORDER", ref, memo + ": " + formatRupees(amount), null,
+        audit.record(actor, "MONEY_MOVEMENT", ref.startsWith("payout_") ? "PAYOUT" : "ORDER", ref, memo + ": " + com.webinger.collab.common.Rupees.format(amount), null,
                 Map.of("txnId", txnId, "lines", kept.stream().map(l -> Map.of("account", l.account().name(), "debitCents", l.debitCents(), "creditCents", l.creditCents())).toList()));
         return txnId;
     }
@@ -80,21 +80,4 @@ public class LedgerService {
         return entries.unbalancedTxnIds();
     }
 
-    /** ₹1,118.00 style, for audit summaries (Indian digit grouping). */
-    static String formatRupees(long paise) {
-        long rupees = paise / 100;
-        String digits = Long.toString(rupees);
-        StringBuilder out = new StringBuilder();
-        int n = digits.length();
-        if (n <= 3) out.append(digits);
-        else {
-            String head = digits.substring(0, n - 3);
-            for (int i = 0; i < head.length(); i++) {
-                if (i > 0 && (head.length() - i) % 2 == 0) out.append(',');
-                out.append(head.charAt(i));
-            }
-            out.append(',').append(digits.substring(n - 3));
-        }
-        return "₹" + out + "." + String.format("%02d", paise % 100);
-    }
 }

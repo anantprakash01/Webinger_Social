@@ -58,10 +58,13 @@ public class PayoutService {
     private final LedgerService ledger;
     private final IdempotencyService idempotency;
     private final UserService users;
+    private final com.webinger.collab.notification.service.NotificationService notifications;
     private final Clock clock;
 
     public PayoutService(PayoutRepository payouts, JobRunRepository jobRuns, CreatorService creators, PayoutAccountService accounts, CreatorTrackRecord track,
-            LedgerService ledger, IdempotencyService idempotency, UserService users, Clock clock) {
+            LedgerService ledger, IdempotencyService idempotency, UserService users, Clock clock,
+            com.webinger.collab.notification.service.NotificationService notifications) {
+        this.notifications = notifications;
         this.payouts = payouts;
         this.jobRuns = jobRuns;
         this.creators = creators;
@@ -175,6 +178,9 @@ public class PayoutService {
         payouts.save(p);
         String memo = "SCHEDULED".equals(speed) ? "Weekly payout" : "INSTANT".equals(speed) ? "Instant withdrawal" : "Withdrawal";
         ledger.post("payout_" + p.getPublicId(), memo, LedgerLines.payout(amountCents, feeCents), creatorUserId, actor);
+        String when = "INSTANT".equals(speed) ? "in a few minutes" : "by the next working day";
+        notifications.deliver(creatorUserId, "PAYOUT_SENT", "SCHEDULED".equals(speed) ? "Weekly payout on its way" : "Withdrawal on its way",
+                "Sent to " + destination + "; it arrives " + when + ".", "/creator/payouts", "PAYOUTS");
         return p;
     }
 

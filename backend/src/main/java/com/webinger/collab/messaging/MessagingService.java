@@ -23,10 +23,20 @@ public class MessagingService {
 
     @Transactional(propagation = Propagation.MANDATORY)
     public void email(String to, String subject, String body, String link) {
+        queue("EMAIL", to, subject, body, link);
+    }
+
+    /** SMS or WhatsApp (FR-53). No provider yet (CLAUDE.md §16): they wait in the outbox like the mock's demo inbox. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void send(String channel, String to, String subject, String body, String link) {
+        queue(channel, to, subject, body, link);
+    }
+
+    private void queue(String channel, String to, String subject, String body, String link) {
         Instant now = clock.instant();
         OutboxMessage m = new OutboxMessage();
         m.setPublicId(Ulid.next(now.toEpochMilli()));
-        m.setChannel("EMAIL");
+        m.setChannel(channel);
         m.setToAddress(to);
         m.setSubject(subject);
         m.setBody(body);
