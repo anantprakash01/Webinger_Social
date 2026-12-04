@@ -12,4 +12,10 @@ public interface UserRepository extends JpaRepository<User, Long> {
     Optional<User> findByGoogleSub(String googleSub);
 
     boolean existsByEmail(String email);
+
+    Optional<User> findByReferralCode(String referralCode);
+
+    boolean existsByReferralCode(String referralCode);
+
+    java.util.List<User> findByReferredByOrderByCreatedAtDesc(Long referredBy);
 }

@@ -50,6 +50,7 @@ public class DemoDataSeeder implements ApplicationRunner {
     private final AdminDemoData adminData;
     private final DisputeDemoData disputeData;
     private final com.webinger.collab.plan.service.PlanService plans;
+    private final com.webinger.collab.promo.service.PromoService promos;
     private final PackageRepository packages;
 
     public DemoDataSeeder(UserRepository users, BrandProfileRepository brands, CreatorProfileRepository creators, PasswordEncoder passwords, Clock clock,
@@ -58,7 +59,8 @@ public class DemoDataSeeder implements ApplicationRunner {
             com.webinger.collab.chat.service.ChatService chat, com.webinger.collab.campaign.repository.CampaignRepository campaignRepo,
             com.webinger.collab.campaign.repository.CampaignApplicationRepository applicationRepo, com.webinger.collab.admin.repository.ReportRepository reportRepo,
             com.webinger.collab.order.repository.DisputeRepository disputeRepo, com.webinger.collab.order.repository.DisputeEvidenceRepository evidenceRepo,
-            com.webinger.collab.plan.service.PlanService plans) {
+            com.webinger.collab.plan.service.PlanService plans, com.webinger.collab.promo.service.PromoService promos) {
+        this.promos = promos;
         this.plans = plans;
         this.disputeData = new DisputeDemoData(disputeRepo, evidenceRepo);
         this.adminData = new AdminDemoData(reportRepo);
@@ -100,6 +102,8 @@ public class DemoDataSeeder implements ApplicationRunner {
         Instant today = clock.instant();
         users.findByEmail("copperleaf@brands.demo.test").ifPresent(u -> plans.seedSubscription(u.getId(), "PRO", "MONTHLY", today.minus(Duration.ofDays(55)), 2, "UPI · nisha@okaxis"));
         users.findByEmail("tidewell@brands.demo.test").ifPresent(u -> plans.seedSubscription(u.getId(), "PREMIUM", "YEARLY", today.minus(Duration.ofDays(100)), 1, "Visa •••• 4242"));
+        // Promo codes and referrals (v3.3), as in the mock's seed/growth.ts.
+        promos.seedDemo(maya, leo, users.findByEmail("copperleaf@brands.demo.test").orElse(null), theo, ivy, today);
         adminData.seed(maya, leo, sam, maskedMessage, "anayabeauty", clock.instant());
         log.info("Demo accounts created (password {}): brand@demo.test, unverified@demo.test, creator@demo.test, newcreator@demo.test, admin@demo.test, "
                 + "plus {} invented creators (<username>@creators.demo.test)", DEMO_PASSWORD, CreatorDemoData.PEOPLE.size());

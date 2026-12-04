@@ -90,4 +90,10 @@ public final class LedgerLines {
         if (priceCents <= 0 || gstCents < 0) throw new ImbalanceException("A plan charge needs a positive price");
         return List.of(Line.credit(Account.BRAND_CHARGE, priceCents + gstCents), Line.debit(Account.PLATFORM_REVENUE, priceCents), Line.debit(Account.GST_PAYABLE, gstCents));
     }
+
+    /** A creator's referral bonus (v3.3): PROMOTIONS → CREATOR_BALANCE. */
+    public static List<Line> referralBonus(long cents) {
+        if (cents <= 0) throw new ImbalanceException("A referral bonus must be positive");
+        return List.of(Line.credit(Account.PROMOTIONS, cents), Line.debit(Account.CREATOR_BALANCE, cents));
+    }
 }

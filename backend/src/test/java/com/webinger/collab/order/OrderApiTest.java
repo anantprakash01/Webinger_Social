@@ -157,7 +157,8 @@ class OrderApiTest extends ApiTest {
             expect(call("GET", "/orders/quote?creatorUsername=nobody&priceCents=1000000", null), 404, "CREATOR_NOT_FOUND");
             expect(call("GET", "/orders/quote?creatorUsername=tarasings&priceCents=1000000", null), 404, "CREATOR_NOT_FOUND");
             expect(call("GET", "/orders/quote", null), 422, "VALIDATION_FAILED");
-            expect(call("GET", "/orders/quote?packageId=" + leoPackage() + "&promoCode=WELCOME500", null), 422, "PROMO_NOT_FOUND");
+            expect(call("GET", "/orders/quote?packageId=" + leoPackage() + "&promoCode=NOSUCHCODE", null), 422, "PROMO_NOT_FOUND");
+            expect(call("GET", "/orders/quote?packageId=" + leoPackage() + "&promoCode=WELCOME500", null), 422, "PROMO_FIRST_ORDER"); // Saltbay has orders
             asLeo();
             expect(call("GET", "/orders/quote?packageId=" + leoPackage(), null), 403, "ROLE_NOT_ALLOWED");
         }

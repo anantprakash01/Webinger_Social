@@ -61,6 +61,18 @@ public class User {
     @Column(name = "deleted_at")
     private Instant deletedAt;
 
+    /** v3.3: this person's invite code, given out the first time they open Referrals. */
+    @Column(name = "referral_code")
+    private String referralCode;
+
+    /** v3.3: who invited them (same role), if anyone. */
+    @Column(name = "referred_by")
+    private Long referredBy;
+
+    /** v3.3: when their inviter was rewarded for their first completed order (once). */
+    @Column(name = "referral_rewarded_at")
+    private Instant referralRewardedAt;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
