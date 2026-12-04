@@ -67,10 +67,13 @@ public class CreatorService {
     private final UserService users;
     private final AuditService audit;
     private final CreatorTrackRecord track;
+    private final com.webinger.collab.notification.service.NotificationService notifications;
     private final Clock clock;
 
     public CreatorService(CreatorProfileRepository profiles, SocialAccountRepository socials, PackageRepository packages, PortfolioItemRepository portfolio,
-            UserService users, AuditService audit, CreatorTrackRecord track, Clock clock) {
+            UserService users, AuditService audit, CreatorTrackRecord track, Clock clock,
+            com.webinger.collab.notification.service.NotificationService notifications) {
+        this.notifications = notifications;
         this.profiles = profiles;
         this.socials = socials;
         this.packages = packages;
@@ -448,6 +451,7 @@ public class CreatorService {
         User u = users.get(p.getUserId());
         audit.record(admin, "CREATOR_APPROVED", "CREATOR_PROFILE", u.getPublicId(), "Approved " + p.getDisplayName() + " (@" + p.getUsername() + ")",
                 Map.of("vettingStatus", "PENDING_REVIEW"), Map.of("vettingStatus", "APPROVED"));
+        notifications.deliver(p.getUserId(), "PROFILE_APPROVED", "Your profile is live", "Our team approved your profile. Brands can now find you in search.", "/creator/dashboard", "ACCOUNT");
         return toVettingItem(p, u);
     }
 
@@ -461,6 +465,7 @@ public class CreatorService {
         User u = users.get(p.getUserId());
         audit.record(admin, "CREATOR_REJECTED", "CREATOR_PROFILE", u.getPublicId(), "Rejected " + p.getDisplayName() + ": " + reason,
                 Map.of("vettingStatus", "PENDING_REVIEW"), Map.of("vettingStatus", "REJECTED", "reason", reason));
+        notifications.deliver(p.getUserId(), "PROFILE_REJECTED", "Your profile needs changes", "Our team's note: “" + reason + "”", "/creator/onboarding?step=review", "ACCOUNT");
         return toVettingItem(p, u);
     }
 

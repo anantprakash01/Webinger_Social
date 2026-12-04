@@ -27,8 +27,10 @@ import java.util.List;
 class OrderDemoData {
     private final OrderService orders;
     private final PaymentService payments;
+    private final com.webinger.collab.chat.service.ChatService chat;
 
-    OrderDemoData(OrderService orders, PaymentService payments) {
+    OrderDemoData(OrderService orders, PaymentService payments, com.webinger.collab.chat.service.ChatService chat) {
+        this.chat = chat;
         this.orders = orders;
         this.payments = payments;
     }
@@ -53,7 +55,13 @@ class OrderDemoData {
         orders.seedOrder(maya, leoProfile, reel, brief, ago(now, 10), List.of());
         orders.seedOrder(maya, leoProfile, stories, brief, ago(now, 70), List.of());
         // In progress: on time, and late.
-        orders.seedOrder(maya, leoProfile, tiktok, brief, ago(now, 5 * d), List.of(step(EventType.ACCEPT, c, ago(now, 4 * d))));
+        Order active = orders.seedOrder(maya, leoProfile, tiktok, brief, ago(now, 5 * d), List.of(step(EventType.ACCEPT, c, ago(now, 4 * d))));
+        // A short chat on it: one message masked (FR-51), Leo has one unread.
+        AuthUser leoUser = new AuthUser(leo.getId(), leo.getPublicId(), Role.CREATOR, null, null);
+        String conv = chat.conversationIdOfOrder(active.getId());
+        chat.send(maya, conv, new com.webinger.collab.chat.service.ChatService.MessageInput("Hi Leo! Excited for this one. Any questions on the brief?", null));
+        chat.send(leoUser, conv, new com.webinger.collab.chat.service.ChatService.MessageInput("All clear, thanks. I will film on Saturday. Can I call you on 98765 43210 if needed?", null));
+        chat.send(maya, conv, new com.webinger.collab.chat.service.ChatService.MessageInput("Sure, let us keep it here for now. Looking forward to the draft!", null));
         orders.seedOrder(maya, leoProfile, reel, brief, ago(now, 12 * d), List.of(step(EventType.ACCEPT, c, ago(now, 11 * d))));
         // Delivered: the brand has 2 days left, and one auto-approves in 2 hours.
         orders.seedOrder(maya, leoProfile, stories, brief, ago(now, 6 * d),

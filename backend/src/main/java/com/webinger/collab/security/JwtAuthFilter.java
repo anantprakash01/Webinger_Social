@@ -50,7 +50,8 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         String header = req.getHeader("Authorization");
         if (header != null && header.startsWith("Bearer ")) {
             try {
-                AuthUser me = authenticate(header.substring(7).trim());
+                AuthUser me = resolve(header.substring(7).trim());
+                SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(me, null, List.of(new SimpleGrantedAuthority("ROLE_" + me.role().name()))));
                 // FR-82: impersonation is read-only. Signing out is the one write it may do.
                 if (me.impersonated() && !"GET".equals(req.getMethod()) && !req.getRequestURI().endsWith("/auth/logout")) {
                     problems.write(res, org.springframework.http.HttpStatus.FORBIDDEN, "This is a read-only view. Stop viewing as this user to make changes.", "READ_ONLY_IMPERSONATION");
@@ -72,7 +73,16 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         }
     }
 
-    private AuthUser authenticate(String token) throws Refused {
+    /** The caller behind a token (WebSocket CONNECT uses this too), or empty when the token is refused. */
+    public java.util.Optional<AuthUser> principalOf(String token) {
+        try {
+            return java.util.Optional.of(resolve(token));
+        } catch (Refused r) {
+            return java.util.Optional.empty();
+        }
+    }
+
+    private AuthUser resolve(String token) throws Refused {
         JwtService.Claims claims;
         try {
             claims = jwt.verify(token);
@@ -91,8 +101,6 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         }
         String impersonator = session.get().getImpersonatorId() == null ? null : users.findById(session.get().getImpersonatorId()).map(User::getName).orElse("Admin");
         AuthUser principal = new AuthUser(u.getId(), u.getPublicId(), u.getRole(), session.get().getId(), impersonator);
-        var auth = new UsernamePasswordAuthenticationToken(principal, null, List.of(new SimpleGrantedAuthority("ROLE_" + u.getRole().name())));
-        SecurityContextHolder.getContext().setAuthentication(auth);
         return principal;
     }
 }

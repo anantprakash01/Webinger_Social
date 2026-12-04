@@ -35,6 +35,8 @@ public class SecurityConfig {
                         .requestMatchers("/creators/me", "/creators/me/**").authenticated()
                         .requestMatchers(HttpMethod.GET, "/creators", "/creators/*").permitAll()
                         .requestMatchers(HttpMethod.GET, "/fees").permitAll()
+                        // STOMP handshake: the access token is checked on CONNECT (RealtimeConfig), not on the HTTP upgrade.
+                        .requestMatchers("/ws", "/ws/**").permitAll()
                         // Stand-ins for S3: the upload URL is signed, uploaded files are public (like CloudFront).
                         .requestMatchers(HttpMethod.PUT, "/files/uploads/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/files/**").permitAll()
