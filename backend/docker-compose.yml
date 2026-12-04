@@ -1,4 +1,4 @@
-# Local services for the API: MySQL 8 (more arrive with their modules: Redis, MinIO, MailHog).
+# Local services for the API: MySQL 8 and Mailpit (catches every email; more arrive with their modules: Redis, MinIO).
 services:
   mysql:
     image: mysql:8.4
@@ -10,5 +10,10 @@ services:
     command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_0900_ai_ci", "--default-time-zone=+00:00"]
     ports: ["3306:3306"]
     volumes: [mysql-data:/var/lib/mysql]
+  # Local SMTP server: the API sends to localhost:1025 when MAIL_ENABLED=true; read the emails at http://localhost:8025.
+  # Nothing is delivered to real inboxes.
+  mailpit:
+    image: axllent/mailpit:v1.21
+    ports: ["1025:1025", "8025:8025"]
 volumes:
   mysql-data:

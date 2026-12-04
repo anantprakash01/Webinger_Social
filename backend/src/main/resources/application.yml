@@ -19,6 +19,19 @@ spring:
     deserialization:
       # Money is whole paise: 1500.5 is an error (422 on the field), never silently rounded.
       accept-float-as-int: false
+  # SMTP server for email (EmailDelivery). Locally: Mailpit from docker-compose (localhost:1025, inbox at http://localhost:8025).
+  # Production: Amazon SES (email-smtp.ap-south-1.amazonaws.com:587) or SendGrid (smtp.sendgrid.net:587) with STARTTLS.
+  mail:
+    host: ${MAIL_HOST:localhost}
+    port: ${MAIL_PORT:1025}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail.smtp.auth: ${MAIL_SMTP_AUTH:false}
+      mail.smtp.starttls.enable: ${MAIL_STARTTLS:false}
+      mail.smtp.connectiontimeout: 10000
+      mail.smtp.timeout: 10000
+      mail.smtp.writetimeout: 10000
 
 server:
   port: 8080
@@ -59,6 +72,12 @@ app:
     key-secret: ${RAZORPAY_KEY_SECRET:dev-only-razorpay-secret-change-me}
   # Expiry and auto-approval jobs (CLAUDE.md §4.3). Off in tests, which run them on demand.
   jobs-enabled: true
+  # Email delivery over SMTP (spring.mail above). Off unless MAIL_ENABLED=true, so a dev machine never sends by accident.
+  mail:
+    enabled: ${MAIL_ENABLED:false}
+    from: ${MAIL_FROM:Webinger Collab <no-reply@webinger.example>}
+    # Demo accounts use .test / example.com addresses; set false to see their emails in Mailpit.
+    skip-reserved-domains: ${MAIL_SKIP_RESERVED_DOMAINS:true}
   # CLAUDE.md §5: 100 requests a minute per user, 10 sign-in attempts per 15 minutes per IP. 429 RATE_LIMITED.
   rate-limit:
     enabled: true

@@ -8,8 +8,9 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Queues outgoing messages. A sender job (SES for email; SMS/WhatsApp provider still to be chosen,
- * CLAUDE.md §16) delivers them and stamps sent_at. The mock's demo outbox shows the same rows.
+ * Queues outgoing messages in the outbox, inside the caller's transaction, so a message exists only if the change
+ * that caused it was saved. {@link EmailDelivery} sends the emails over SMTP; SMS/WhatsApp wait for a provider
+ * (CLAUDE.md §16). The demo outbox (GET /dev/outbox) shows the same rows.
  */
 @Service
 public class MessagingService {
@@ -42,6 +43,8 @@ public class MessagingService {
         m.setBody(body);
         m.setLink(link);
         m.setCreatedAt(now);
+        m.setStatus("PENDING");
+        m.setNextAttemptAt(now);
         outbox.save(m);
     }
 }

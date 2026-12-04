@@ -7,4 +7,9 @@ public interface OutboxMessageRepository extends JpaRepository<OutboxMessage, Lo
     List<OutboxMessage> findTop50ByOrderByIdDesc();
 
     List<OutboxMessage> findTop50ByToAddressOrderByIdDesc(String toAddress);
+
+    /** Emails waiting to go out, oldest first. */
+    @org.springframework.data.jpa.repository.Query("select m from OutboxMessage m where m.status = 'PENDING' and m.channel = 'EMAIL' "
+            + "and (m.nextAttemptAt is null or m.nextAttemptAt <= :now) order by m.id")
+    List<OutboxMessage> dueEmails(@org.springframework.data.repository.query.Param("now") java.time.Instant now, org.springframework.data.domain.Pageable page);
 }

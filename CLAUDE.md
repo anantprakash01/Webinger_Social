@@ -23,4 +23,5 @@ One repository, two apps (decided 22 Nov 2026):
 ## Commands
 
 - Backend: `cd backend && ./mvnw test` · run `./mvnw spring-boot:run -Dspring-boot.run.profiles=h2` (in-memory DB + demo accounts) or with MySQL via `docker compose up -d`.
+- Email: off by default. To see real emails locally: `docker compose up -d mailpit`, then run the backend with `MAIL_ENABLED=true` (add `MAIL_SKIP_RESERVED_DOMAINS=false` to include the demo accounts) and open http://localhost:8025. Production sets `MAIL_HOST/PORT/USERNAME/PASSWORD`, `MAIL_SMTP_AUTH=true`, `MAIL_STARTTLS=true` and `MAIL_FROM` (Amazon SES or SendGrid SMTP).
 - Frontend: see `frontend/CLAUDE.md` (`npm test`, `npm run build`, `npm run check:contract`, …).
