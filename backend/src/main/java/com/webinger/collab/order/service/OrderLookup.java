@@ -17,9 +17,25 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class OrderLookup {
     private final OrderRepository orders;
+    private final com.webinger.collab.order.repository.BrandReviewRepository brandReviews;
 
-    public OrderLookup(OrderRepository orders) {
+    public OrderLookup(OrderRepository orders, com.webinger.collab.order.repository.BrandReviewRepository brandReviews) {
         this.orders = orders;
+        this.brandReviews = brandReviews;
+    }
+
+    /** Creators' ratings of a brand (v2.5): average to one decimal (null without reviews) and the count. */
+    public record BrandRating(Double ratingAvg, int ratingCount) {
+        public static final BrandRating NONE = new BrandRating(null, 0);
+    }
+
+    @Transactional(readOnly = true)
+    public Map<Long, BrandRating> brandRatings(Collection<Long> brandUserIds) {
+        if (brandUserIds.isEmpty()) return Map.of();
+        Map<Long, BrandRating> out = new java.util.HashMap<>();
+        brandReviews.findByBrandUserIdIn(brandUserIds).stream().collect(Collectors.groupingBy(com.webinger.collab.order.domain.BrandReview::getBrandUserId))
+                .forEach((id, list) -> out.put(id, new BrandRating(Math.round(list.stream().mapToInt(r -> r.getRating()).average().orElse(0) * 10) / 10.0, list.size())));
+        return out;
     }
 
     public record OrderFacts(Long id, String publicId, Long brandUserId, Long creatorUserId, String title, String status) {

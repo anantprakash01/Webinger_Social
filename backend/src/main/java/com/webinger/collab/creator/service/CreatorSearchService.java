@@ -115,6 +115,22 @@ public class CreatorSearchService {
     /** Cards for creators still visible to brands (approved, active account), in the given order. Used by saved lists. */
     @Transactional(readOnly = true)
     public List<CreatorCardDto> visibleCards(List<CreatorProfile> list) {
+        return visibleCardsOf(list);
+    }
+
+    /** Cards of these creators whatever their status (campaign applications compare reach and rating). */
+    @Transactional(readOnly = true)
+    public Map<Long, CreatorCardDto> cardsOfUsers(Collection<Long> userIds) {
+        if (userIds.isEmpty()) return Map.of();
+        List<CreatorProfile> list = profiles.findByUserIdIn(userIds);
+        Loaded loaded = load(list);
+        LocalDate today = today();
+        Map<Long, CreatorCardDto> out = new java.util.HashMap<>();
+        for (CreatorProfile p : list) cardFor(p, null, loaded, today).ifPresent(f -> out.put(p.getUserId(), f.card()));
+        return out;
+    }
+
+    private List<CreatorCardDto> visibleCardsOf(List<CreatorProfile> list) {
         Map<Long, User> owners = users.getAll(list.stream().map(CreatorProfile::getUserId).toList());
         List<CreatorProfile> visible = list.stream()
                 .filter(p -> p.isApproved() && p.getUsername() != null && owners.containsKey(p.getUserId()) && owners.get(p.getUserId()).getStatus() == UserStatus.ACTIVE)

@@ -103,13 +103,24 @@ public class OrderService {
     private final IdempotencyService idempotency;
     private final org.springframework.context.ApplicationEventPublisher publisher;
     private final com.webinger.collab.chat.service.ChatService chat;
+    private final com.webinger.collab.order.repository.BrandReviewRepository brandReviews;
+    private final OrderLookup lookup;
+    private final com.webinger.collab.notification.service.NotificationService notifications;
+    private final com.webinger.collab.campaign.service.CampaignLookup campaigns;
     private final TransactionTemplate tx;
     private final Clock clock;
 
     public OrderService(OrderRepository orders, OrderBriefRepository briefs, OrderEventRepository events, DeliveryRepository deliveries, DisputeRepository disputes,
             ReviewRepository reviews, CreatorService creators, PayoutAccountService payoutAccounts, BrandService brands, UserService users, FeeService fees,
             PaymentService payments, LedgerService ledger, IdempotencyService idempotency, PlatformTransactionManager txManager, Clock clock,
-            org.springframework.context.ApplicationEventPublisher publisher, @org.springframework.context.annotation.Lazy com.webinger.collab.chat.service.ChatService chat) {
+            org.springframework.context.ApplicationEventPublisher publisher, @org.springframework.context.annotation.Lazy com.webinger.collab.chat.service.ChatService chat,
+            com.webinger.collab.order.repository.BrandReviewRepository brandReviews, OrderLookup lookup,
+            com.webinger.collab.notification.service.NotificationService notifications,
+            @org.springframework.context.annotation.Lazy com.webinger.collab.campaign.service.CampaignLookup campaigns) {
+        this.brandReviews = brandReviews;
+        this.lookup = lookup;
+        this.notifications = notifications;
+        this.campaigns = campaigns;
         this.publisher = publisher;
         this.chat = chat;
         this.idempotency = idempotency;
@@ -158,7 +169,7 @@ public class OrderService {
 
     /** What is being bought: a package (with add-ons) or a custom offer. Fixed on the order at checkout. */
     record Line(String kind, CreatorPackage pkg, String title, String platform, List<String> deliverables, long priceCents, int deliveryDays, int maxRevisions,
-            List<CreatorPackage.Addon> addons, String usageRights) {}
+            List<CreatorPackage.Addon> addons, String usageRights, Long campaignId) {}
 
     /** Price, delivery days and revisions for a package with the chosen add-ons (v2.4). */
     static Line withAddons(CreatorPackage k, List<String> ids) {
@@ -174,7 +185,7 @@ public class OrderService {
         Integer usage = chosen.stream().filter(a -> "USAGE_RIGHTS".equals(a.getKind())).map(CreatorPackage.Addon::getUsageDays).findFirst().orElse(null);
         int revisions = OrderStateMachine.MAX_REVISIONS + (int) chosen.stream().filter(a -> "EXTRA_REVISION".equals(a.getKind())).count();
         return new Line("PACKAGE", k, k.getTitle(), k.getPlatform(), List.copyOf(k.getDeliverables()), price, rush != null ? rush : k.getDeliveryDays(), revisions, chosen,
-                usage == null ? null : "Paid ads for " + usage + " days");
+                usage == null ? null : "Paid ads for " + usage + " days", null);
     }
 
     /** Promo codes and referral credits arrive with the promos module; until then no code exists and no one has credit. */
@@ -250,7 +261,7 @@ public class OrderService {
             creator = creators.approvedCreator(body.creatorUsername());
             var o = body.offer();
             line = new Line("CUSTOM_OFFER", null, o.title(), o.platform(), o.deliverables(), o.priceCents(), o.deliveryDays(), OrderStateMachine.MAX_REVISIONS, List.of(),
-                    null);
+                    null, null);
         }
         return placeOrder(me, creator, line, body.brief(), body.payment(), body.promoCode(), clock.instant()).getPublicId();
     }
@@ -280,6 +291,7 @@ public class OrderService {
         o.setPublicId(Ulid.next(now.toEpochMilli()));
         o.initialise(state, rates, now);
         o.setPackageId(line.pkg() == null ? null : line.pkg().getId());
+        o.setCampaignId(line.campaignId());
         o.setKind(line.kind());
         o.setTitle(line.title());
         o.setPlatform(line.platform());
@@ -484,6 +496,47 @@ public class OrderService {
         return new OrderDtos.ReviewDto(r.getPublicId(), r.getRating(), r.getComment(), r.getBrandName(), r.getCreatedAt(), r.getCreatorReply(), r.getRepliedAt());
     }
 
+    // ---------- Creators rate brands (v2.5) ----------
+
+    /** POST /orders/{id}/brand-review: the creator rates the brand once, after completion. */
+    @Transactional
+    public OrderDtos.BrandReviewDto reviewBrand(AuthUser me, String orderId, ReviewRequest input) {
+        Order o = visibleOrder(me, orderId);
+        if (me.role() != Role.CREATOR) throw new ApiException(HttpStatus.FORBIDDEN, "Only the creator can rate the brand.", "ROLE_NOT_ALLOWED");
+        if (o.getStatus() != Status.COMPLETED) throw new ApiException(HttpStatus.CONFLICT, "You can rate the brand once the order is completed.", "INVALID_TRANSITION");
+        if (brandReviews.findByOrderId(o.getId()).isPresent()) throw new ApiException(HttpStatus.CONFLICT, "You already rated this brand for this order.", "ALREADY_REVIEWED");
+        ReviewRequest body = input.validated();
+        Instant now = clock.instant();
+        com.webinger.collab.order.domain.BrandReview r = new com.webinger.collab.order.domain.BrandReview();
+        r.setPublicId(Ulid.next(now.toEpochMilli()));
+        r.setOrderId(o.getId());
+        r.setBrandUserId(o.getBrandUserId());
+        r.setCreatorUserId(me.userId());
+        r.setRating(body.rating());
+        r.setComment(body.comment());
+        r.setCreatedAt(now);
+        brandReviews.save(r);
+        String name = creatorParty(creators.profilesOfUsers(List.of(me.userId())).get(me.userId())).name();
+        notifications.deliver(o.getBrandUserId(), "ORDER_EVENT", name + " rated working with you",
+                r.getRating() + " star" + (r.getRating() == 1 ? "" : "s") + (r.getComment() == null ? "." : ": “" + r.getComment() + "”"), "/brand/orders/" + o.getPublicId(),
+                "ORDERS");
+        return new OrderDtos.BrandReviewDto(r.getPublicId(), r.getRating(), r.getComment(), r.getCreatedAt());
+    }
+
+    // ---------- Campaign orders (FR-42) ----------
+
+    /**
+     * Hiring from a campaign: the same checkout as packages (FR-42) — payment verified for the exact total, then the
+     * order waits 72 hours for the creator. Returns the new order's public id.
+     */
+    @Transactional
+    public String placeCampaignOrder(AuthUser me, CreatorProfile creator, Long campaignId, String title, String platform, List<String> deliverables, long priceCents,
+            int deliveryDays, String requirements, PaymentService.PaymentProof proof) {
+        Line line = new Line("CAMPAIGN", null, title, platform, deliverables, priceCents, deliveryDays, OrderStateMachine.MAX_REVISIONS, List.of(), null, campaignId);
+        BriefInput brief = new BriefInput(requirements, false, null, List.of(), List.of());
+        return placeOrder(me, creator, line, brief, proof, null, clock.instant()).getPublicId();
+    }
+
     // ---------- Reading ----------
 
     private Party creatorParty(CreatorProfile p) {
@@ -610,10 +663,14 @@ public class OrderService {
         String packageId = o.getPackageId() == null ? null : creators.packagePublicId(o.getPackageId());
         List<AddonDto> addons = o.getAddons().stream().map(a -> new AddonDto(a.getAddonId(), a.getKind(), a.getTitle(), a.getPriceCents(), a.getUsageDays(), a.getRushDays()))
                 .toList();
-        return Detail.of(s, packageId, null, chat.conversationIdOfOrder(o.getId()), List.copyOf(o.getDeliverables()), o.getDeliveryDays(),
+        OrderDtos.BrandReviewDto brandReview = brandReviews.findByOrderId(o.getId()).map(r -> new OrderDtos.BrandReviewDto(r.getPublicId(), r.getRating(), r.getComment(), r.getCreatedAt())).orElse(null);
+        OrderLookup.BrandRating rating = lookup.brandRatings(List.of(o.getBrandUserId())).getOrDefault(o.getBrandUserId(), OrderLookup.BrandRating.NONE);
+        String campaignId = o.getCampaignId() == null ? null : campaigns.publicIdOf(o.getCampaignId());
+        return Detail.of(s, packageId, campaignId, chat.conversationIdOfOrder(o.getId()), List.copyOf(o.getDeliverables()), o.getDeliveryDays(),
                 new OrderDtos.Payment(o.getPaymentStatus().name(), o.getPaymentAmountCents(), o.getPaymentRefundedCents(), o.getPaymentMethod(), o.getPaymentMethodLabel()),
                 o.getAcceptBy(), o.getDueAt(), o.getReviewBy(), o.getRevisionCount(), o.getMaxRevisions(), brief, delivered, timeline, dispute,
-                review == null ? null : toReview(review), actionsFor(o, me, ctx.actor(), ctx.now(), review), ctx.now(), parties, addons, o.getUsageRights());
+                review == null ? null : toReview(review), actionsFor(o, me, ctx.actor(), ctx.now(), review), ctx.now(), parties, addons, o.getUsageRights(), brandReview,
+                new OrderDtos.BrandRating(rating.ratingAvg(), rating.ratingCount()));
     }
 
     // ---------- Brand dashboard (FR-71) ----------

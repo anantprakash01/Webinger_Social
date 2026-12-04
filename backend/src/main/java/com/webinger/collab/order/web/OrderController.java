@@ -115,6 +115,12 @@ public class OrderController {
         return orders.review(me, id, body);
     }
 
+    @PostMapping("/orders/{id}/brand-review")
+    @ResponseStatus(HttpStatus.CREATED)
+    public OrderDtos.BrandReviewDto brandReview(@AuthenticationPrincipal AuthUser me, @PathVariable String id, @RequestBody ReviewRequest body) {
+        return orders.reviewBrand(me, id, body);
+    }
+
     @PostMapping("/reviews/{id}/reply")
     public OrderDtos.ReviewDto reply(@AuthenticationPrincipal AuthUser me, @PathVariable String id, @RequestBody ReplyRequest body) {
         return orders.reply(me, id, body.validatedReply());

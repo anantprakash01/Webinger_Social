@@ -126,6 +126,12 @@ public class CreatorService {
         return p.isAwayOn(today) ? new AvailabilityDto(true, p.getAwayUntil(), p.getAwayMessage()) : AvailabilityDto.AVAILABLE;
     }
 
+    /** A creator's social accounts, biggest first (campaign orders pick the platform from these). */
+    @Transactional(readOnly = true)
+    public List<SocialAccountDto> socialsOfUser(Long userId) {
+        return profiles.findByUserId(userId).map(this::socialsOf).orElse(List.of());
+    }
+
     List<SocialAccountDto> socialsOf(CreatorProfile p) {
         return socials.findByCreatorId(p.getId()).stream().sorted(Comparator.comparingLong(SocialAccount::getFollowers).reversed()).map(CreatorService::toSocial).toList();
     }
