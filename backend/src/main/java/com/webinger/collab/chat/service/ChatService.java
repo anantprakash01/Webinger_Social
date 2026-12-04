@@ -309,6 +309,12 @@ public class ChatService {
         return allowanceOf(me.userId());
     }
 
+    /** The brand's pre-booking inquiries in the rolling 30 days and its plan's limit (shown on the plan page). */
+    @Transactional(readOnly = true)
+    public InquiryAllowance inquiryAllowanceOf(Long brandUserId) {
+        return allowanceOf(brandUserId);
+    }
+
     private InquiryAllowance allowanceOf(Long brandUserId) {
         String plan = brands.infoOf(brandUserId).plan();
         Instant since = clock.instant().minus(Duration.ofDays(INQUIRY_WINDOW_DAYS));

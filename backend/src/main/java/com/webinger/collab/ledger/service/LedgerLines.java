@@ -84,4 +84,10 @@ public final class LedgerLines {
         if (feeCents < 0 || feeCents >= cents) throw new ImbalanceException("Payout fee must be less than the amount");
         return List.of(Line.credit(Account.CREATOR_BALANCE, cents), Line.debit(Account.PAYOUT, cents - feeCents), Line.debit(Account.PLATFORM_REVENUE, feeCents));
     }
+
+    /** A plan charge (FR-66): BRAND_CHARGE → PLATFORM_REVENUE (plan price) + GST_PAYABLE (18% GST). */
+    public static List<Line> subscription(long priceCents, long gstCents) {
+        if (priceCents <= 0 || gstCents < 0) throw new ImbalanceException("A plan charge needs a positive price");
+        return List.of(Line.credit(Account.BRAND_CHARGE, priceCents + gstCents), Line.debit(Account.PLATFORM_REVENUE, priceCents), Line.debit(Account.GST_PAYABLE, gstCents));
+    }
 }

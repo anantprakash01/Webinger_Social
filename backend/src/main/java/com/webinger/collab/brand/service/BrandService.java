@@ -52,6 +52,15 @@ public class BrandService {
         return out;
     }
 
+    /** The brand's current plan (FR-66): set by the subscription module; fees and limits read it. */
+    @Transactional
+    public void setPlan(Long brandUserId, String plan) {
+        brands.findByUserId(brandUserId).ifPresent(b -> {
+            b.setPlan(plan);
+            b.setUpdatedAt(clock.instant());
+        });
+    }
+
     @Transactional(readOnly = true)
     public BrandInfo infoOf(Long brandUserId) {
         return infoOf(java.util.List.of(brandUserId)).getOrDefault(brandUserId, new BrandInfo(brandUserId, null, null, "FREE", null, null));

@@ -37,15 +37,20 @@ public class LedgerService {
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public String post(String ref, String memo, List<Line> lines, Long creatorUserId, User actor) {
+        return post(ref, memo, lines, creatorUserId, actor, clock.instant());
+    }
+
+    /** As {@link #post}, dated `now` (a renewal at its period end, back-dated demo data). */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public String post(String ref, String memo, List<Line> lines, Long creatorUserId, User actor, Instant now) {
         if (lines.isEmpty()) return null;
-        Instant now = clock.instant();
         String txnId = Ulid.next(now.toEpochMilli());
         List<Line> kept = LedgerLines.check(txnId, lines);
         for (Line l : kept) {
             entries.save(new LedgerEntry(txnId, ref, l.account(), l.debitCents(), l.creditCents(), l.account() == Account.CREATOR_BALANCE ? creatorUserId : null, memo, now));
         }
         long amount = kept.stream().mapToLong(Line::debitCents).sum();
-        audit.record(actor, "MONEY_MOVEMENT", ref.startsWith("payout_") ? "PAYOUT" : "ORDER", ref, memo + ": " + com.webinger.collab.common.Rupees.format(amount), null,
+        audit.record(actor, "MONEY_MOVEMENT", ref.startsWith("payout_") ? "PAYOUT" : ref.startsWith("sub_") ? "SUBSCRIPTION" : "ORDER", ref, memo + ": " + com.webinger.collab.common.Rupees.format(amount), null,
                 Map.of("txnId", txnId, "lines", kept.stream().map(l -> Map.of("account", l.account().name(), "debitCents", l.debitCents(), "creditCents", l.creditCents())).toList()));
         return txnId;
     }
