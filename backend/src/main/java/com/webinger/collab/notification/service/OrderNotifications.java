@@ -78,6 +78,9 @@ public class OrderNotifications {
             case "EXTENSION_ACCEPTED" -> toCreator.accept("More time granted", e.brandName() + " moved the due date of “" + t + "”.");
             case "EXTENSION_DECLINED" -> toCreator.accept("Request for more time declined", "The due date of “" + t + "” stays the same.");
             case "METRICS_ADDED" -> toBrand.accept("Post results added", creator + " added views and engagement for “" + t + "”.");
+            // v3.1: the creator's answer to a dispute, to the brand (type DISPUTE_UPDATE).
+            case "DISPUTE_RESPONSE" -> toBrand.accept(e.creatorName() + " responded to your dispute",
+                    e.note() == null ? "" : e.note().length() > 120 ? e.note().substring(0, 117) + "…" : e.note());
             case "ADMIN_CANCEL" -> {
                 String refund = Rupees.format(e.refundedCents());
                 toBrand.accept("Order cancelled by our team", "“" + t + "” was cancelled and " + refund + " refunded to your payment method.");
@@ -92,7 +95,7 @@ public class OrderNotifications {
     public void on(OrderChanged e) {
         for (Draft d : drafts(e)) {
             if (d.userId().equals(e.actorId())) continue;
-            notifications.deliver(d.userId(), "ORDER_EVENT", d.title(), d.body(), d.link(), "ORDERS");
+            notifications.deliver(d.userId(), "DISPUTE_RESPONSE".equals(e.type()) ? "DISPUTE_UPDATE" : "ORDER_EVENT", d.title(), d.body(), d.link(), "ORDERS");
         }
     }
 }

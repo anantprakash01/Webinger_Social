@@ -48,13 +48,16 @@ public class DemoDataSeeder implements ApplicationRunner {
     private final PayoutService payoutService;
     private final CampaignDemoData campaignData;
     private final AdminDemoData adminData;
+    private final DisputeDemoData disputeData;
     private final PackageRepository packages;
 
     public DemoDataSeeder(UserRepository users, BrandProfileRepository brands, CreatorProfileRepository creators, PasswordEncoder passwords, Clock clock,
             SocialAccountRepository socials, PackageRepository packages, PortfolioItemRepository portfolio, PayoutAccountRepository payouts, OrderService orders,
             PaymentService payments, PayoutService payoutService,
             com.webinger.collab.chat.service.ChatService chat, com.webinger.collab.campaign.repository.CampaignRepository campaignRepo,
-            com.webinger.collab.campaign.repository.CampaignApplicationRepository applicationRepo, com.webinger.collab.admin.repository.ReportRepository reportRepo) {
+            com.webinger.collab.campaign.repository.CampaignApplicationRepository applicationRepo, com.webinger.collab.admin.repository.ReportRepository reportRepo,
+            com.webinger.collab.order.repository.DisputeRepository disputeRepo, com.webinger.collab.order.repository.DisputeEvidenceRepository evidenceRepo) {
+        this.disputeData = new DisputeDemoData(disputeRepo, evidenceRepo);
         this.adminData = new AdminDemoData(reportRepo);
         this.campaignData = new CampaignDemoData(users, brands, campaignRepo, applicationRepo);
         this.payoutService = payoutService;
@@ -87,6 +90,7 @@ public class DemoDataSeeder implements ApplicationRunner {
         User sam = user("01JD0000000000000000ADMIN1", "admin@demo.test", "Sam Mehta", Role.ADMIN, true, hash, at);
         creatorData.catalogue(hash, clock.instant());
         String maskedMessage = orderData.seed(maya, leo, sam, leoProfile, packages.findByCreatorId(leoProfile.getId()), clock.instant());
+        disputeData.seed();
         payoutService.startWeeklySchedule(clock.instant());
         campaignData.seed(maya, leo, hash, clock.instant());
         adminData.seed(maya, leo, sam, maskedMessage, "anayabeauty", clock.instant());

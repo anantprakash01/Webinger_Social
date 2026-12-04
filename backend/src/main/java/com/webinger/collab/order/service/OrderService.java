@@ -111,6 +111,7 @@ public class OrderService {
     private final com.webinger.collab.notification.service.NotificationService notifications;
     private final com.webinger.collab.campaign.service.CampaignLookup campaigns;
     private final TransactionTemplate tx;
+    private final DisputeViews disputeViews;
     private final Clock clock;
 
     public OrderService(OrderRepository orders, OrderBriefRepository briefs, OrderEventRepository events, DeliveryRepository deliveries, DisputeRepository disputes,
@@ -120,7 +121,8 @@ public class OrderService {
             com.webinger.collab.order.repository.BrandReviewRepository brandReviews, OrderLookup lookup, com.webinger.collab.order.repository.OrderDraftRepository draftRepo,
             com.webinger.collab.order.repository.OrderShipmentRepository shipments, com.webinger.collab.order.repository.OrderExtensionRepository extensions,
             com.webinger.collab.notification.service.NotificationService notifications,
-            @org.springframework.context.annotation.Lazy com.webinger.collab.campaign.service.CampaignLookup campaigns) {
+            @org.springframework.context.annotation.Lazy com.webinger.collab.campaign.service.CampaignLookup campaigns, DisputeViews disputeViews) {
+        this.disputeViews = disputeViews;
         this.brandReviews = brandReviews;
         this.lookup = lookup;
         this.draftRepo = draftRepo;
@@ -391,6 +393,7 @@ public class OrderService {
         applyTransition(o, Event.withNote(type, note), actorOf(me), now);
         if (type == EventType.DISPUTE) {
             Dispute d = new Dispute();
+            d.setPublicId(Ulid.next(now.toEpochMilli()));
             d.setOrderId(o.getId());
             d.setOpenedBy(me.userId());
             d.setReason(note == null ? "" : note);
@@ -576,6 +579,27 @@ public class OrderService {
         return out;
     }
 
+    /** The detail adds the dispute actions (v3.1) to the machine's. */
+    private List<String> detailActions(Order o, AuthUser me, Context ctx, Review review) {
+        List<String> out = actionsFor(o, me, ctx.actor(), ctx.now(), review);
+        out.addAll(disputeViews.actionsFor(o.getId(), me.role(), ctx.now()));
+        return out;
+    }
+
+    /** The brand and the creator as order parties (for the admin dispute list). */
+    Party brandPartyOf(Order o) {
+        return brandParty(o.getBrandUserId(), brands.infoOf(List.of(o.getBrandUserId())));
+    }
+
+    Party creatorPartyOf(Order o) {
+        return creatorParty(creators.profilesOfUsers(List.of(o.getCreatorUserId())).get(o.getCreatorUserId()));
+    }
+
+    String brandPlanOf(Order o) {
+        BrandInfo b = brands.infoOf(List.of(o.getBrandUserId())).get(o.getBrandUserId());
+        return b == null || b.plan() == null ? "FREE" : b.plan();
+    }
+
     private record Context(Map<Long, BrandInfo> brands, Map<Long, CreatorProfile> creators, Actor actor, Instant now) {}
 
     private Context context(AuthUser me, List<Order> list) {
@@ -660,8 +684,7 @@ public class OrderService {
         Map<Long, User> actors = users.getAll(evs.stream().map(OrderEvent::getActorId).filter(x -> x != null).distinct().toList());
         List<OrderDtos.EventView> timeline = evs.stream().map(e -> new OrderDtos.EventView(e.getType(), e.getFromStatus(), e.getToStatus(),
                 e.getActorId() == null || !actors.containsKey(e.getActorId()) ? "SYSTEM" : actors.get(e.getActorId()).getRole().name(), e.getNote(), e.getCreatedAt())).toList();
-        OrderDtos.DisputeView dispute = disputes.findByOrderId(o.getId()).map(d -> new OrderDtos.DisputeView(d.getReason(), d.getStatus(), d.getCreatedAt(),
-                d.getResolution(), d.getRefundCents(), d.getReasonCode(), d.getRespondBy(), null, null, List.of(), null, null)).orElse(null);
+        OrderDtos.DisputeView dispute = disputeViews.ofOrder(o.getId()).orElse(null);
         BrandInfo brandInfo = ctx.brands().get(o.getBrandUserId());
         CreatorProfile creator = ctx.creators().get(o.getCreatorUserId());
         String creatorGstin = o.isCreatorGstRegistered() && creator != null ? payoutAccounts.verifiedGstinOf(creator.getId()).orElse(null) : null;
@@ -676,7 +699,7 @@ public class OrderService {
         return Detail.of(s, packageId, campaignId, chat.conversationIdOfOrder(o.getId()), List.copyOf(o.getDeliverables()), o.getDeliveryDays(),
                 new OrderDtos.Payment(o.getPaymentStatus().name(), o.getPaymentAmountCents(), o.getPaymentRefundedCents(), o.getPaymentMethod(), o.getPaymentMethodLabel()),
                 o.getAcceptBy(), o.getDueAt(), o.getReviewBy(), o.getRevisionCount(), o.getMaxRevisions(), brief, delivered, timeline, dispute,
-                review == null ? null : toReview(review), actionsFor(o, me, ctx.actor(), ctx.now(), review), ctx.now(), parties, addons, o.getUsageRights(), brandReview,
+                review == null ? null : toReview(review), detailActions(o, me, ctx, review), ctx.now(), parties, addons, o.getUsageRights(), brandReview,
                 new OrderDtos.BrandRating(rating.ratingAvg(), rating.ratingCount()), collabDrafts(o), shipments.findById(o.getId()).map(x -> (Object) new OrderDtos.ShipmentDto(x.getCourier(), x.getTrackingNumber(), x.getShippedAt(), x.getReceivedAt())).orElse(null),
                 extensions.findFirstByOrderIdOrderByIdDesc(o.getId()).map(x -> (Object) new OrderDtos.ExtensionDto(x.getExtraDays(), x.getReason(), x.getStatus(), x.getRequestedAt(), x.getDecidedAt(), x.getNewDueAt())).orElse(null));
     }
@@ -777,6 +800,7 @@ public class OrderService {
             applyTransition(o, s.event(), s.actor(), s.at());
             if (s.event().type() == EventType.DISPUTE) {
                 Dispute d = new Dispute();
+                d.setPublicId(Ulid.next(s.at().toEpochMilli()));
                 d.setOrderId(o.getId());
                 d.setOpenedBy(brand.userId());
                 d.setReason(s.event().note());
@@ -793,6 +817,8 @@ public class OrderService {
                             : s.event().refundCents() >= o.getPaymentAmountCents() ? "FULL_REFUND" : "PARTIAL_REFUND");
                     d.setRefundCents(s.event().type() == EventType.ADMIN_RELEASE ? 0L : s.event().refundCents());
                     d.setResolvedAt(s.at());
+                    d.setResolvedBy(s.actor().userId());
+                    d.setResolutionNote(s.event().note());
                 });
             }
         }
