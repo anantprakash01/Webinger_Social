@@ -38,9 +38,11 @@ public class DevController {
     private final OrderService orders;
     private final AdjustableClock clock;
     private final PayoutService payouts;
+    private final com.webinger.collab.plan.service.PlanService plans;
 
     public DevController(OutboxMessageRepository outbox, CreatorService creators, PaymentService payments, OrderService orders, AdjustableClock clock,
-            PayoutService payouts) {
+            PayoutService payouts, com.webinger.collab.plan.service.PlanService plans) {
+        this.plans = plans;
         this.payouts = payouts;
         this.outbox = outbox;
         this.creators = creators;
@@ -71,13 +73,14 @@ public class DevController {
 
     public record SimulateResult(long offsetHours, java.time.Instant now, int expired, int autoApproved, int payoutsSent) {}
 
-    /** POST /dev/simulate-time: moves the app clock forward and runs the scheduled jobs (expiry, auto-approval). */
+    /** POST /dev/simulate-time: moves the app clock forward and runs the scheduled jobs (expiry, auto-approval, payouts, plan renewals). */
     @PostMapping("/simulate-time")
     public SimulateResult simulateTime(@RequestBody(required = false) SimulateTime body) {
         Integer h = body == null ? null : body.hours();
         if (h == null || h < 1 || h > 720) throw ApiException.field(HttpStatus.UNPROCESSABLE_CONTENT, "Hours must be a whole number from 1 to 720.", "VALIDATION_FAILED", "hours", "1 to 720.");
         clock.advance(java.time.Duration.ofHours(h));
         OrderService.JobCounts jobs = orders.runDueJobs();
+        plans.runRenewals();
         return new SimulateResult(clock.offset().toHours(), clock.instant(), jobs.expired(), jobs.autoApproved(), payouts.runWeekly());
     }
 
