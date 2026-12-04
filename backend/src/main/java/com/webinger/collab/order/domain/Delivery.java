@@ -64,5 +64,21 @@ public class Delivery {
         private String url;
 
         private String name;
+
+        /** Post results the creator entered (phase C); null until then. */
+        private Long views;
+        private Long likes;
+        private Long comments;
+        private Long shares;
+        private Long reach;
+
+        @Column(name = "metrics_recorded_at")
+        private Instant metricsRecordedAt;
+
+        public Item(String type, String url, String name) {
+            this.type = type;
+            this.url = url;
+            this.name = name;
+        }
     }
 }

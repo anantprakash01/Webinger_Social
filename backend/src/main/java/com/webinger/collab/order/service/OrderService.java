@@ -105,6 +105,9 @@ public class OrderService {
     private final com.webinger.collab.chat.service.ChatService chat;
     private final com.webinger.collab.order.repository.BrandReviewRepository brandReviews;
     private final OrderLookup lookup;
+    private final com.webinger.collab.order.repository.OrderDraftRepository draftRepo;
+    private final com.webinger.collab.order.repository.OrderShipmentRepository shipments;
+    private final com.webinger.collab.order.repository.OrderExtensionRepository extensions;
     private final com.webinger.collab.notification.service.NotificationService notifications;
     private final com.webinger.collab.campaign.service.CampaignLookup campaigns;
     private final TransactionTemplate tx;
@@ -114,11 +117,15 @@ public class OrderService {
             ReviewRepository reviews, CreatorService creators, PayoutAccountService payoutAccounts, BrandService brands, UserService users, FeeService fees,
             PaymentService payments, LedgerService ledger, IdempotencyService idempotency, PlatformTransactionManager txManager, Clock clock,
             org.springframework.context.ApplicationEventPublisher publisher, @org.springframework.context.annotation.Lazy com.webinger.collab.chat.service.ChatService chat,
-            com.webinger.collab.order.repository.BrandReviewRepository brandReviews, OrderLookup lookup,
+            com.webinger.collab.order.repository.BrandReviewRepository brandReviews, OrderLookup lookup, com.webinger.collab.order.repository.OrderDraftRepository draftRepo,
+            com.webinger.collab.order.repository.OrderShipmentRepository shipments, com.webinger.collab.order.repository.OrderExtensionRepository extensions,
             com.webinger.collab.notification.service.NotificationService notifications,
             @org.springframework.context.annotation.Lazy com.webinger.collab.campaign.service.CampaignLookup campaigns) {
         this.brandReviews = brandReviews;
         this.lookup = lookup;
+        this.draftRepo = draftRepo;
+        this.shipments = shipments;
+        this.extensions = extensions;
         this.notifications = notifications;
         this.campaigns = campaigns;
         this.publisher = publisher;
@@ -350,7 +357,7 @@ public class OrderService {
     }
 
     /** Tells other modules about an order event (notifications, the chat thread for a new order). */
-    private void publish(Order o, String type, Long actorId, String note) {
+    void publish(Order o, String type, Long actorId, String note) {
         Map<Long, BrandInfo> b = brands.infoOf(List.of(o.getBrandUserId()));
         CreatorProfile c = creators.profilesOfUsers(List.of(o.getCreatorUserId())).get(o.getCreatorUserId());
         OrderAmounts m = o.amounts();
@@ -647,7 +654,7 @@ public class OrderService {
                         List.copyOf(b.getLinks()), List.copyOf(b.getReferenceFiles()));
         List<OrderDtos.DeliveryDto> delivered = deliveries.findByOrderIdOrderByIdDesc(o.getId()).stream()
                 .map(d -> new OrderDtos.DeliveryDto(d.getPublicId(), d.getRevisionNo(),
-                        d.getItems().stream().map(i -> new OrderDtos.DeliveryItem(i.getType(), i.getUrl(), i.getName(), null)).toList(), d.getNote(), d.getSubmittedAt()))
+                        d.getItems().stream().map(i -> new OrderDtos.DeliveryItem(i.getType(), i.getUrl(), i.getName(), metricsOf(i))).toList(), d.getNote(), d.getSubmittedAt()))
                 .toList();
         List<OrderEvent> evs = events.findByOrderIdOrderByIdAsc(o.getId());
         Map<Long, User> actors = users.getAll(evs.stream().map(OrderEvent::getActorId).filter(x -> x != null).distinct().toList());
@@ -670,7 +677,23 @@ public class OrderService {
                 new OrderDtos.Payment(o.getPaymentStatus().name(), o.getPaymentAmountCents(), o.getPaymentRefundedCents(), o.getPaymentMethod(), o.getPaymentMethodLabel()),
                 o.getAcceptBy(), o.getDueAt(), o.getReviewBy(), o.getRevisionCount(), o.getMaxRevisions(), brief, delivered, timeline, dispute,
                 review == null ? null : toReview(review), actionsFor(o, me, ctx.actor(), ctx.now(), review), ctx.now(), parties, addons, o.getUsageRights(), brandReview,
-                new OrderDtos.BrandRating(rating.ratingAvg(), rating.ratingCount()));
+                new OrderDtos.BrandRating(rating.ratingAvg(), rating.ratingCount()), collabDrafts(o), shipments.findById(o.getId()).map(x -> (Object) new OrderDtos.ShipmentDto(x.getCourier(), x.getTrackingNumber(), x.getShippedAt(), x.getReceivedAt())).orElse(null),
+                extensions.findFirstByOrderIdOrderByIdDesc(o.getId()).map(x -> (Object) new OrderDtos.ExtensionDto(x.getExtraDays(), x.getReason(), x.getStatus(), x.getRequestedAt(), x.getDecidedAt(), x.getNewDueAt())).orElse(null));
+    }
+
+    /** Post results on a delivered post link (phase C), or null until the creator adds them. */
+    static OrderDtos.PostMetrics metricsOf(Delivery.Item i) {
+        return i.getMetricsRecordedAt() == null ? null
+                : new OrderDtos.PostMetrics(i.getViews(), i.getLikes(), i.getComments(), i.getShares(), i.getReach(), i.getMetricsRecordedAt());
+    }
+
+    /** Drafts shared before posting, newest first (phase C). */
+    private List<Object> collabDrafts(Order o) {
+        return draftRepo.findByOrderIdOrderByIdDesc(o.getId()).stream()
+                .map(d -> (Object) new OrderDtos.DraftDto(d.getPublicId(),
+                        d.getItems().stream().map(i -> new OrderDtos.DeliveryItem(i.getType(), i.getUrl(), i.getName(), null)).toList(), d.getNote(), d.getStatus(),
+                        d.getFeedback(), d.getSubmittedAt(), d.getReviewedAt()))
+                .toList();
     }
 
     // ---------- Brand dashboard (FR-71) ----------
@@ -718,7 +741,7 @@ public class OrderService {
             for (Delivery d : deliveries.findByOrderIdOrderByIdDesc(o.getId())) {
                 for (Delivery.Item i : d.getItems()) {
                     if ("POST_URL".equals(i.getType())) posts.add(new DeliveredPost(o.getPublicId(), o.getTitle(), creatorParty(ctx.creators().get(o.getCreatorUserId())).name(),
-                            i.getUrl(), d.getSubmittedAt(), null));
+                            i.getUrl(), d.getSubmittedAt(), metricsOf(i)));
                 }
             }
         }
