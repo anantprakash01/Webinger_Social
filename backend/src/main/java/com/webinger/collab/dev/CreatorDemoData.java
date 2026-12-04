@@ -103,6 +103,21 @@ class CreatorDemoData {
         this.payouts = payouts;
     }
 
+    /** What a package includes, in the style of the mock's catalogue (seed/creators.ts). */
+    static List<String> deliverablesFor(Pkg k) {
+        String t = k.title().toLowerCase();
+        return switch (k.platform()) {
+            case "INSTAGRAM" -> t.startsWith("stay feature") ? List.of("1 Reel (30–60 s)", "3 Story frames", "Location tag")
+                    : t.contains("stories") ? List.of("3 Story frames", "Link sticker", "Story insights screenshot")
+                    : List.of("1 Reel (30–60 s)", "Raw footage", "1 revision round");
+            case "TIKTOK" -> List.of("1 TikTok video", "Spark Ads code for 30 days");
+            case "YOUTUBE" -> t.contains("60–90") ? List.of("60–90 s integration", "Link in description", "Pinned comment")
+                    : List.of("8–12 min video", "Thumbnail", "Link in description");
+            default -> t.startsWith("3 ") ? List.of("3 vertical clips", "9:16 and 1:1 exports", "Usage rights 6 months")
+                    : List.of("1 video, 3 hooks", "9:16 and 1:1 exports", "Usage rights 6 months");
+        };
+    }
+
     /** Fills in Leo's profile (creator@demo.test), already created as a shell. */
     void leo(CreatorProfile p, Instant now) {
         Person leo = new Person("leomakes", "Leo Fernandes", "MALE", 31, "Mumbai", "IN", List.of("TECH", "LIFESTYLE"), List.of("en", "hi"), "APPROVED", 210, 1,
@@ -179,7 +194,7 @@ class CreatorDemoData {
             c.setPlatform(k.platform());
             c.setTitle(k.title());
             c.setDescription(k.title() + ", scripted with you, filmed and edited by me, with one round of changes.");
-            c.setDeliverables(new ArrayList<>(List.of("1 " + k.title().toLowerCase(), "Raw footage on request")));
+            c.setDeliverables(new ArrayList<>(deliverablesFor(k)));
             c.setPriceCents(k.priceCents());
             c.setDeliveryDays(k.days());
             c.setActive(true);

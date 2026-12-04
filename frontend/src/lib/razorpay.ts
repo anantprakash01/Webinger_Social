@@ -6,6 +6,9 @@
  *   Razorpay and resolves with the payment id and signature. UPI and card OTP steps happen in Razorpay's
  *   own popup or the customer's UPI app. (Phase 1: check option names against Razorpay's current docs.)
  * - mock mode: `POST /dev/razorpay/pay` plays Razorpay's part and returns the same two values.
+ * - http mode against the backend's Razorpay simulator (demo profile, until the Razorpay account is
+ *   connected): its sessions have `order_sim…` ids that real Razorpay does not know, so the same
+ *   `/dev/razorpay/pay` call plays Razorpay's part there too.
  */
 import { api, isMock } from '@/api/client';
 import type { MockCheckoutInput } from '@/features/payments/schemas';
@@ -41,9 +44,12 @@ function loadScript(): Promise<void> {
   return loading;
 }
 
+/** A session from the backend's Razorpay simulator rather than a real Razorpay order. */
+export const isSimulatedSession = (session: Pick<PaymentSession, 'razorpayOrderId'>) => session.razorpayOrderId.startsWith('order_sim');
+
 /** Pays a session with the method details the brand chose. Throws ApiError / Error on failure. */
 export async function payWithRazorpay(session: PaymentSession, details: Omit<MockCheckoutInput, 'sessionId'>): Promise<RazorpayResult> {
-  if (isMock) return api.dev.razorpayPay({ ...details, sessionId: session.id });
+  if (isMock || isSimulatedSession(session)) return api.dev.razorpayPay({ ...details, sessionId: session.id });
   await loadScript();
   const rzp = new window.Razorpay!({ key: session.razorpayKeyId });
   const data: Record<string, unknown> = { amount: session.amountCents, currency: session.currency, order_id: session.razorpayOrderId, method: details.method.toLowerCase() };

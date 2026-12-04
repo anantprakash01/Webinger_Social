@@ -389,7 +389,8 @@ public class OrderService {
         events.save(new OrderEvent(o.getId(), r.type().name(), r.from().name(), r.to().name(), actor.userId(), r.note(), now));
         publish(o, r.type().name(), actor.userId(), r.note());
         User actingUser = actor.userId() == null ? null : users.get(actor.userId());
-        ledger.post(o.getPublicId(), r.memo(), r.lines(), o.getCreatorUserId(), actingUser);
+        // Dated at the transition (the same as now for live orders; back-dated for demo history).
+        ledger.post(o.getPublicId(), r.memo(), r.lines(), o.getCreatorUserId(), actingUser, now);
         if (r.paymentAction() != null) {
             long amount = r.paymentAction() == OrderStateMachine.PaymentAction.REFUND ? r.order().refundedCents() : o.getPaymentAmountCents();
             payments.onPaymentAction(r.paymentAction().name(), o.getRazorpayPaymentId(), amount, o.getPublicId());

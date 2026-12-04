@@ -1,10 +1,12 @@
 /**
- * End-to-end tests (CLAUDE.md §13). Runs the prototype in mock mode in the installed Microsoft
- * Edge, so no browser download is needed. `npm run test:e2e` starts its own dev server.
+ * End-to-end tests (CLAUDE.md §13) in the installed Microsoft Edge, so no browser download is needed.
+ * `npm run test:e2e` starts its own dev server in mock mode. With E2E_API=http it runs against the
+ * Spring Boot API instead (start it first: `cd ../backend && ./mvnw spring-boot:run -Dspring-boot.run.profiles=h2`).
  */
 import { defineConfig } from '@playwright/test';
 
-const PORT = 5199;
+const HTTP = process.env.E2E_API === 'http';
+const PORT = HTTP ? 5198 : 5199;
 
 export default defineConfig({
   testDir: './e2e',
@@ -24,6 +26,6 @@ export default defineConfig({
     url: `http://localhost:${PORT}`,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
-    env: { VITE_API_MODE: 'mock', VITE_MOCK_DELAY_MS: '100', VITE_REALTIME_POLL_MS: '3000' },
+    env: HTTP ? { VITE_API_MODE: 'http' } : { VITE_API_MODE: 'mock', VITE_MOCK_DELAY_MS: '100', VITE_REALTIME_POLL_MS: '3000' },
   },
 });
