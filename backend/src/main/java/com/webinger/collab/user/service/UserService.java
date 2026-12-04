@@ -53,6 +53,11 @@ public class UserService {
         return users.findByPublicId(publicId);
     }
 
+    /** Accounts whose deletion grace period has passed (DPDP, FR-06). */
+    public java.util.List<User> dueForDeletion(Instant at) {
+        return users.findByDeletionScheduledForLessThanEqual(at);
+    }
+
     // ---------- Referrals (v3.3) ----------
 
     public Optional<User> findByReferralCode(String code) {

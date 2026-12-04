@@ -39,9 +39,12 @@ public class DevController {
     private final AdjustableClock clock;
     private final PayoutService payouts;
     private final com.webinger.collab.plan.service.PlanService plans;
+    private final com.webinger.collab.account.service.AccountService accounts;
 
     public DevController(OutboxMessageRepository outbox, CreatorService creators, PaymentService payments, OrderService orders, AdjustableClock clock,
-            PayoutService payouts, com.webinger.collab.plan.service.PlanService plans) {
+            PayoutService payouts, com.webinger.collab.plan.service.PlanService plans,
+            @org.springframework.context.annotation.Lazy com.webinger.collab.account.service.AccountService accounts) {
+        this.accounts = accounts;
         this.plans = plans;
         this.payouts = payouts;
         this.outbox = outbox;
@@ -73,7 +76,7 @@ public class DevController {
 
     public record SimulateResult(long offsetHours, java.time.Instant now, int expired, int autoApproved, int payoutsSent) {}
 
-    /** POST /dev/simulate-time: moves the app clock forward and runs the scheduled jobs (expiry, auto-approval, payouts, plan renewals). */
+    /** POST /dev/simulate-time: moves the app clock forward and runs the scheduled jobs (expiry, auto-approval, payouts, plan renewals, account deletions). */
     @PostMapping("/simulate-time")
     public SimulateResult simulateTime(@RequestBody(required = false) SimulateTime body) {
         Integer h = body == null ? null : body.hours();
@@ -81,6 +84,7 @@ public class DevController {
         clock.advance(java.time.Duration.ofHours(h));
         OrderService.JobCounts jobs = orders.runDueJobs();
         plans.runRenewals();
+        accounts.runDeletions();
         return new SimulateResult(clock.offset().toHours(), clock.instant(), jobs.expired(), jobs.autoApproved(), payouts.runWeekly());
     }
 

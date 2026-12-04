@@ -361,4 +361,16 @@ public class ChatService {
         final String convId = conv.getPublicId();
         return list(me).content().stream().filter(x -> x.id().equals(convId)).findFirst().orElseThrow();
     }
+
+    /** A message this person sent, for "download my data" (DPDP right of access). */
+    public record SentMessage(String id, String conversationId, String body, boolean masked, String attachmentUrl, Instant createdAt) {}
+
+    @Transactional(readOnly = true)
+    public List<SentMessage> messagesSentBy(Long userId) {
+        List<Message> mine = messages.findBySenderUserIdOrderByIdAsc(userId);
+        Map<Long, String> convIds = new java.util.HashMap<>();
+        conversations.findAllById(mine.stream().map(Message::getConversationId).distinct().toList()).forEach(c -> convIds.put(c.getId(), c.getPublicId()));
+        return mine.stream().map(m -> new SentMessage(m.getPublicId(), convIds.get(m.getConversationId()), m.getBody(), m.isMasked(), m.getAttachmentUrl(), m.getCreatedAt()))
+                .toList();
+    }
 }
