@@ -80,6 +80,15 @@ public class LedgerService {
         return entries.partyCredits(creatorUserId, Account.CREATOR_BALANCE).stream().map(e -> new Credit(e.getRef(), e.getDebitCents(), e.getCreatedAt())).toList();
     }
 
+    /** One ledger line, for the admin finance report. */
+    public record EntryView(String txnId, String ref, Account account, long debitCents, long creditCents, Instant createdAt) {}
+
+    /** Every ledger line (admin finance, v3.4). Fine at launch volumes; move to SQL sums when the ledger grows. */
+    @Transactional(readOnly = true)
+    public List<EntryView> allEntries() {
+        return entries.findAll().stream().map(e -> new EntryView(e.getTxnId(), e.getRef(), e.getAccount(), e.getDebitCents(), e.getCreditCents(), e.getCreatedAt())).toList();
+    }
+
     @Transactional(readOnly = true)
     public List<String> unbalancedTransactions() {
         return entries.unbalancedTxnIds();

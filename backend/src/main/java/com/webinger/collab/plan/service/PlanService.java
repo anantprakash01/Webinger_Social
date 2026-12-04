@@ -324,6 +324,12 @@ public class PlanService {
         return changed;
     }
 
+    /** Every plan invoice (admin finance reconciliation, v3.4). */
+    @Transactional(readOnly = true)
+    public List<InvoiceDto> allInvoices() {
+        return invoices.findAll().stream().map(PlanService::toInvoice).toList();
+    }
+
     // ---------- Demo data ----------
 
     /** A paid plan started `periods` periods ago (demo seed, as in the mock's seed/growth.ts): invoices, ledger, subscription. */

@@ -102,6 +102,16 @@ public class DemoDataSeeder implements ApplicationRunner {
         Instant today = clock.instant();
         users.findByEmail("copperleaf@brands.demo.test").ifPresent(u -> plans.seedSubscription(u.getId(), "PRO", "MONTHLY", today.minus(Duration.ofDays(55)), 2, "UPI · nisha@okaxis"));
         users.findByEmail("tidewell@brands.demo.test").ifPresent(u -> plans.seedSubscription(u.getId(), "PREMIUM", "YEARLY", today.minus(Duration.ofDays(100)), 1, "Visa •••• 4242"));
+        // Finance (v3.4), as in the mock's seed/growth.ts: a creator other than Leo with money released to them; the bank
+        // rejected last week's payout, the money is back in the balance, and the account is verified again.
+        User orbitfit = users.findByEmail("orbitfit@brands.demo.test").orElse(null);
+        CreatorProfile kabir = creators.findByUsername("kabirfits").orElse(null);
+        if (orbitfit != null && kabir != null) {
+            User kabirUser = users.findById(kabir.getUserId()).orElseThrow();
+            orderData.seedCompleted(orbitfit, kabirUser, kabir, packages.findByCreatorId(kabir.getId()).getFirst(), today);
+            payoutService.seedFailedPayout(kabir.getUserId(), today.minus(Duration.ofDays(6)),
+                    "Bank rejected the transfer: account closed. The creator has since added a new account.");
+        }
         // Promo codes and referrals (v3.3), as in the mock's seed/growth.ts.
         promos.seedDemo(maya, leo, users.findByEmail("copperleaf@brands.demo.test").orElse(null), theo, ivy, today);
         adminData.seed(maya, leo, sam, maskedMessage, "anayabeauty", clock.instant());

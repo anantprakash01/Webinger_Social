@@ -108,7 +108,7 @@ class OrderApiTest extends ApiTest {
             asLeo();
             Res page = call("GET", "/orders?size=50", null);
             assertThat(list(page, "$.content[*].counterparty.name")).isNotEmpty().allMatch("Saltbay Supply Co."::equals);
-            login("kabirfits@creators.demo.test", DEMO_PASSWORD);
+            login("meeracooks@creators.demo.test", DEMO_PASSWORD); // a creator with no orders
             assertThat((List<?>) call("GET", "/orders", null).get("$.content")).isEmpty();
         }
 
@@ -396,7 +396,7 @@ class OrderApiTest extends ApiTest {
             String id = placeOrder();
             expect(call("POST", "/orders/" + id + "/approve", null, key()), 409, "INVALID_TRANSITION");
             expect(call("POST", "/orders/" + id + "/accept", null, key()), 403, "ROLE_NOT_ALLOWED");
-            login("kabirfits@creators.demo.test", DEMO_PASSWORD);
+            login("meeracooks@creators.demo.test", DEMO_PASSWORD); // a creator with no orders
             expect(call("GET", "/orders/" + id, null), 404, "ORDER_NOT_FOUND");
             expect(call("POST", "/orders/" + id + "/accept", null, key()), 404, "ORDER_NOT_FOUND");
             login("unverified@demo.test", DEMO_PASSWORD);

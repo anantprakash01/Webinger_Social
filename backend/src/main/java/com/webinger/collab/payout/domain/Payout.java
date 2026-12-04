@@ -55,4 +55,8 @@ public class Payout {
 
     @Column(name = "arrival_date", nullable = false)
     private Instant arrivalDate;
+
+    /** v3.4: when an admin re-sent this failed payout, the new payout's id. */
+    @Column(name = "retried_as")
+    private String retriedAs;
 }

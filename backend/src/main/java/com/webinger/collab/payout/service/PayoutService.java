@@ -60,10 +60,12 @@ public class PayoutService {
     private final UserService users;
     private final com.webinger.collab.notification.service.NotificationService notifications;
     private final Clock clock;
+    private final com.webinger.collab.audit.AuditService audit;
 
     public PayoutService(PayoutRepository payouts, JobRunRepository jobRuns, CreatorService creators, PayoutAccountService accounts, CreatorTrackRecord track,
             LedgerService ledger, IdempotencyService idempotency, UserService users, Clock clock,
-            com.webinger.collab.notification.service.NotificationService notifications) {
+            com.webinger.collab.notification.service.NotificationService notifications, com.webinger.collab.audit.AuditService audit) {
+        this.audit = audit;
         this.notifications = notifications;
         this.payouts = payouts;
         this.jobRuns = jobRuns;
@@ -182,6 +184,67 @@ public class PayoutService {
         notifications.deliver(creatorUserId, "PAYOUT_SENT", "SCHEDULED".equals(speed) ? "Weekly payout on its way" : "Withdrawal on its way",
                 "Sent to " + destination + "; it arrives " + when + ".", "/creator/payouts", "PAYOUTS");
         return p;
+    }
+
+    // ---------- Failed payouts (admin finance, v3.4) ----------
+
+    /** A payout as the finance page needs it: who it was for and whether it was re-sent. */
+    public record PayoutFacts(PayoutDto payout, Long creatorUserId, String retriedAs) {}
+
+    @Transactional(readOnly = true)
+    public List<PayoutFacts> allPayouts() {
+        return payouts.findAll().stream().map(p -> new PayoutFacts(toDto(p), p.getCreatorUserId(), p.getRetriedAs())).toList();
+    }
+
+    /** The bank rejected a payout: FAILED, and the money (and any fee) goes back to the creator's balance. */
+    @Transactional
+    public void fail(Payout p, String reason, Instant at) {
+        p.setStatus("FAILED");
+        p.setFailureReason(reason);
+        ledger.post("payout_" + p.getPublicId(), "Payout failed — returned to balance", LedgerLines.payoutFailed(p.getAmountCents(), p.getFeeCents()), p.getCreatorUserId(), null, at);
+    }
+
+    /** POST /admin/payouts/{id}/retry (Idempotency-Key): sends a failed payout again, once, to the creator's verified account. */
+    @Transactional
+    public PayoutDto retryOnce(AuthUser me, String key, String id) {
+        if (me.role() != com.webinger.collab.user.domain.Role.ADMIN) throw new ApiException(HttpStatus.FORBIDDEN, "Admins only.", "ROLE_NOT_ALLOWED");
+        String ref = idempotency.once(me, key, "POST", "/admin/payouts/" + id + "/retry", 200, () -> retry(me, id).getPublicId());
+        return toDto(payouts.findByPublicId(ref).orElseThrow());
+    }
+
+    private Payout retry(AuthUser me, String id) {
+        Payout p = payouts.findByPublicId(id == null ? "" : id).orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "No such payout.", "NOT_FOUND"));
+        if (!"FAILED".equals(p.getStatus())) throw new ApiException(HttpStatus.CONFLICT, "Only failed payouts can be retried.", "NOT_FAILED");
+        if (p.getRetriedAs() != null) throw new ApiException(HttpStatus.CONFLICT, "This payout was already retried.", "ALREADY_RETRIED");
+        CreatorProfile c = creators.profilesOfUsers(List.of(p.getCreatorUserId())).get(p.getCreatorUserId());
+        PayoutAccountDto account = c == null ? null : accounts.accountOf(c.getId()).filter(a -> "VERIFIED".equals(a.status())).orElse(null);
+        if (account == null) throw new ApiException(HttpStatus.CONFLICT, "The creator must update and verify their payout account first.", "PAYOUT_ACCOUNT_NOT_VERIFIED");
+        if (ledger.creatorBalance(p.getCreatorUserId()) < p.getAmountCents()) {
+            throw new ApiException(HttpStatus.CONFLICT, "The creator’s balance is now lower than this payout (they may have withdrawn).", "INSUFFICIENT_BALANCE");
+        }
+        User admin = users.get(me.userId());
+        Payout next = send(p.getCreatorUserId(), account.destinationLabel(), p.getAmountCents(), 0, "STANDARD", admin, clock.instant());
+        p.setRetriedAs(next.getPublicId());
+        java.util.Map<String, Object> before = new java.util.LinkedHashMap<>();
+        before.put("status", "FAILED");
+        before.put("failureReason", p.getFailureReason());
+        audit.record(admin, "PAYOUT_RETRIED", "PAYOUT", p.getPublicId(), "Failed payout retried as " + next.getPublicId() + " to " + next.getDestinationLabel(), before,
+                java.util.Map.of("retriedAs", next.getPublicId()));
+        return next;
+    }
+
+    /**
+     * Demo data (as in the mock's seed/growth.ts): last week's payout of the creator's whole balance, rejected by the
+     * bank 20 hours later; the money is back in the balance and the account has been verified again.
+     */
+    @Transactional
+    public void seedFailedPayout(Long creatorUserId, Instant at, String reason) {
+        CreatorProfile c = creators.profilesOfUsers(List.of(creatorUserId)).get(creatorUserId);
+        PayoutAccountDto account = c == null ? null : accounts.accountOf(c.getId()).orElse(null);
+        long amount = ledger.creatorBalance(creatorUserId);
+        if (account == null || amount <= 0) return;
+        Payout p = send(creatorUserId, account.destinationLabel(), amount, 0, "SCHEDULED", null, at);
+        fail(p, reason, at.plus(Duration.ofHours(20)));
     }
 
     // ---------- Scheduled job ----------

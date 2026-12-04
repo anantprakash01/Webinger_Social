@@ -95,6 +95,19 @@ class OrderDemoData {
         return k.getPriceCents() + fee + com.webinger.collab.order.service.Money.applyBps(fee, 1800);
     }
 
+    /**
+     * v3.4 finance demo: one completed order from another brand to another creator, so that creator has money in
+     * their balance for the seeded failed payout (Leo's payouts stay empty, as in the mock).
+     */
+    void seedCompleted(User brand, User creatorUser, CreatorProfile creator, CreatorPackage pkg, Instant now) {
+        AuthUser b = new AuthUser(brand.getId(), brand.getPublicId(), Role.BRAND, null, null);
+        Actor brandActor = new Actor(brand.getId(), Role.BRAND, true);
+        Actor c = new Actor(creatorUser.getId(), Role.CREATOR, true);
+        double d = 24;
+        orders.seedOrder(b, creator, pkg, "Show our resistance bands in a 10-minute home workout, and mention the lifetime warranty.", ago(now, 20 * d),
+                List.of(step(EventType.ACCEPT, c, ago(now, 19 * d)), step(EventType.DELIVER, c, ago(now, 15 * d)), step(EventType.APPROVE, brandActor, ago(now, 14 * d))));
+    }
+
     private static SeedStep step(EventType type, Actor actor, Instant at) {
         return new SeedStep(Event.of(type), actor, at);
     }
