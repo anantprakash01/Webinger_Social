@@ -277,6 +277,15 @@ public class PaymentService {
         return new Verified(s.getPaymentMethod(), s.getPaymentLabel(), s.getRazorpayPaymentId(), s.getId());
     }
 
+    /** A Checkout payment used by an order (admin finance reconciliation, v3.4). */
+    public record UsedSession(String orderRef, long amountCents, String razorpayOrderId) {}
+
+    @Transactional(readOnly = true)
+    public List<UsedSession> usedOrderSessions() {
+        return sessions.findAll().stream().filter(s -> "ORDER".equals(s.getPurpose()) && s.getUsedByRef() != null)
+                .map(s -> new UsedSession(s.getUsedByRef(), s.getAmountCents(), s.getRazorpayOrderId())).toList();
+    }
+
     @Transactional
     public void markUsed(Verified v, String ref) {
         sessions.findById(v.sessionId()).orElseThrow().setUsedByRef(ref);

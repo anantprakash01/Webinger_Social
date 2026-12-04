@@ -2,6 +2,7 @@ package com.webinger.collab.order.service;
 
 import com.webinger.collab.order.domain.Order;
 import com.webinger.collab.order.repository.OrderRepository;
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -84,6 +85,15 @@ public class OrderLookup {
     @Transactional(readOnly = true)
     public boolean hadOrder(Long brandUserId) {
         return orders.existsByBrandUserIdAndStatusNot(brandUserId, OrderStateMachine.Status.CLOSED);
+    }
+
+    /** What the finance reconciliation needs about an order (v3.4). `totalCents` is what escrow holds while it is open. */
+    public record PaymentFacts(String publicId, String status, String paymentStatus, long paymentAmountCents, long refundedCents, long totalCents, Instant createdAt) {}
+
+    @Transactional(readOnly = true)
+    public List<PaymentFacts> paymentFacts() {
+        return orders.findAll().stream().map(o -> new PaymentFacts(o.getPublicId(), o.getStatus().name(), o.getPaymentStatus().name(), o.getPaymentAmountCents(),
+                o.getPaymentRefundedCents(), o.amounts().totalCents(), o.getCreatedAt())).toList();
     }
 
     public long openDisputes() {

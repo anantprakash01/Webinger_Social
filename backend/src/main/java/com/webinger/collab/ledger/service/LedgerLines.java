@@ -96,4 +96,10 @@ public final class LedgerLines {
         if (cents <= 0) throw new ImbalanceException("A referral bonus must be positive");
         return List.of(Line.credit(Account.PROMOTIONS, cents), Line.debit(Account.CREATOR_BALANCE, cents));
     }
+
+    /** A payout the bank rejected (v3.4): the money goes back to the creator's balance and the fee is returned. */
+    public static List<Line> payoutFailed(long cents, long feeCents) {
+        if (feeCents < 0 || feeCents >= cents) throw new ImbalanceException("Payout fee must be less than the amount");
+        return List.of(Line.credit(Account.PAYOUT, cents - feeCents), Line.credit(Account.PLATFORM_REVENUE, feeCents), Line.debit(Account.CREATOR_BALANCE, cents));
+    }
 }

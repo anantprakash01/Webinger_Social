@@ -77,7 +77,7 @@ class ChatApiTest extends ApiTest {
             assertThat(num(list.get("$.unreadTotal"))).isPositive();
             assertThat(list.str("$.content[0].counterparty.name")).isEqualTo("Saltbay Supply Co.");
             String conv = list.str("$.content[0].id");
-            login("kabirfits@creators.demo.test", DEMO_PASSWORD);
+            login("meeracooks@creators.demo.test", DEMO_PASSWORD); // a creator with no orders
             expect(call("GET", "/conversations/" + conv + "/messages", null), 404, "CONVERSATION_NOT_FOUND");
             assertThat(list(call("GET", "/conversations", null), "$.content")).isEmpty();
         }
