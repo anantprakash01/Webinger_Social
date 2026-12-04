@@ -59,6 +59,13 @@ app:
     key-secret: ${RAZORPAY_KEY_SECRET:dev-only-razorpay-secret-change-me}
   # Expiry and auto-approval jobs (CLAUDE.md §4.3). Off in tests, which run them on demand.
   jobs-enabled: true
+  # CLAUDE.md §5: 100 requests a minute per user, 10 sign-in attempts per 15 minutes per IP. 429 RATE_LIMITED.
+  rate-limit:
+    enabled: true
+    per-user-per-minute: 100
+    anonymous-per-minute: 300
+    logins-per-ip: 10
+    login-window: 15m
 
 ---
 spring:
@@ -71,6 +78,9 @@ spring:
     password:
 app:
   demo: true
+  # The demo bar's "View as" signs in on every switch, all from one address.
+  rate-limit:
+    logins-per-ip: 60
 
 ---
 spring:
@@ -85,6 +95,9 @@ app:
   demo: true
   upload-dir: ${java.io.tmpdir}/collab-test-uploads
   jobs-enabled: false
+  # Tests sign in many times from one address; RateLimitApiTest turns the limits on with small numbers.
+  rate-limit:
+    enabled: false
 
 ---
 # Demo accounts and mock helpers on a real database: --spring.profiles.active=demo
@@ -94,3 +107,6 @@ spring:
       on-profile: demo
 app:
   demo: true
+  # The demo bar's "View as" signs in on every switch, all from one address.
+  rate-limit:
+    logins-per-ip: 60
