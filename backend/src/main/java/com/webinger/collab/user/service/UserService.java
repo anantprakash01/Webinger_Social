@@ -53,6 +53,11 @@ public class UserService {
         return users.findByPublicId(publicId);
     }
 
+    /** Every account (admin user list). */
+    public java.util.List<User> all() {
+        return users.findAll();
+    }
+
     /** Several users by internal id, in one query. */
     public Map<Long, User> getAll(Collection<Long> ids) {
         if (ids.isEmpty()) return Map.of();

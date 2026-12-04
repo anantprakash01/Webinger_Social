@@ -18,10 +18,15 @@ import org.springframework.transaction.annotation.Transactional;
 public class OrderLookup {
     private final OrderRepository orders;
     private final com.webinger.collab.order.repository.BrandReviewRepository brandReviews;
+    private final com.webinger.collab.order.repository.DisputeRepository disputes;
+    private final com.webinger.collab.order.repository.ReviewRepository reviews;
 
-    public OrderLookup(OrderRepository orders, com.webinger.collab.order.repository.BrandReviewRepository brandReviews) {
+    public OrderLookup(OrderRepository orders, com.webinger.collab.order.repository.BrandReviewRepository brandReviews,
+            com.webinger.collab.order.repository.DisputeRepository disputes, com.webinger.collab.order.repository.ReviewRepository reviews) {
         this.orders = orders;
         this.brandReviews = brandReviews;
+        this.disputes = disputes;
+        this.reviews = reviews;
     }
 
     /** Creators' ratings of a brand (v2.5): average to one decimal (null without reviews) and the count. */
@@ -57,6 +62,20 @@ public class OrderLookup {
     public Map<Long, OrderFacts> byIds(Collection<Long> ids) {
         if (ids.isEmpty()) return Map.of();
         return orders.findAllById(ids).stream().map(OrderLookup::facts).collect(Collectors.toMap(OrderFacts::id, f -> f));
+    }
+
+    /** Open disputes (admin summary). */
+    @Transactional(readOnly = true)
+    public long openDisputes() {
+        return disputes.countByStatus("OPEN");
+    }
+
+    /** A review, for a report about it: the brand's name and the comment. */
+    public record ReviewFacts(String brandName, String comment) {}
+
+    @Transactional(readOnly = true)
+    public Optional<ReviewFacts> review(String publicId) {
+        return reviews.findByPublicId(publicId).map(r -> new ReviewFacts(r.getBrandName(), r.getComment()));
     }
 
     /** Ids of every order the user takes part in. */

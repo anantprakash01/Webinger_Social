@@ -34,9 +34,11 @@ public class OrderController {
     private static final String KEY = "Idempotency-Key";
 
     private final OrderService orders;
+    private final com.webinger.collab.order.service.OrderCollabService collab;
 
-    public OrderController(OrderService orders) {
+    public OrderController(OrderService orders, com.webinger.collab.order.service.OrderCollabService collab) {
         this.orders = orders;
+        this.collab = collab;
     }
 
     @GetMapping("/orders/quote")
@@ -113,6 +115,50 @@ public class OrderController {
     @ResponseStatus(HttpStatus.CREATED)
     public OrderDtos.ReviewDto review(@AuthenticationPrincipal AuthUser me, @PathVariable String id, @RequestBody ReviewRequest body) {
         return orders.review(me, id, body);
+    }
+
+    // ---------- Collaboration (phase C): timeline events, no status change, no money ----------
+
+    @PostMapping("/orders/{id}/drafts")
+    @ResponseStatus(HttpStatus.CREATED)
+    public Detail shareDraft(@AuthenticationPrincipal AuthUser me, @PathVariable String id, @RequestBody DeliverRequest body) {
+        return collab.shareDraft(me, id, body);
+    }
+
+    @PostMapping("/orders/{id}/drafts/{draftId}/review")
+    public Detail reviewDraft(@AuthenticationPrincipal AuthUser me, @PathVariable String id, @PathVariable String draftId,
+            @RequestBody com.webinger.collab.order.service.OrderCollabService.DraftReview body) {
+        return collab.reviewDraft(me, id, draftId, body);
+    }
+
+    @org.springframework.web.bind.annotation.PutMapping("/orders/{id}/shipment")
+    public Detail saveShipment(@AuthenticationPrincipal AuthUser me, @PathVariable String id,
+            @RequestBody com.webinger.collab.order.service.OrderCollabService.ShipmentInput body) {
+        return collab.saveShipment(me, id, body);
+    }
+
+    @PostMapping("/orders/{id}/shipment/received")
+    public Detail received(@AuthenticationPrincipal AuthUser me, @PathVariable String id) {
+        return collab.markReceived(me, id);
+    }
+
+    @PostMapping("/orders/{id}/extension")
+    @ResponseStatus(HttpStatus.CREATED)
+    public Detail requestExtension(@AuthenticationPrincipal AuthUser me, @PathVariable String id,
+            @RequestBody com.webinger.collab.order.service.OrderCollabService.ExtensionRequest body) {
+        return collab.requestExtension(me, id, body);
+    }
+
+    @PostMapping("/orders/{id}/extension/review")
+    public Detail reviewExtension(@AuthenticationPrincipal AuthUser me, @PathVariable String id,
+            @RequestBody com.webinger.collab.order.service.OrderCollabService.ExtensionReview body) {
+        return collab.reviewExtension(me, id, body);
+    }
+
+    @org.springframework.web.bind.annotation.PutMapping("/orders/{id}/deliveries/{deliveryId}/metrics")
+    public Detail saveMetrics(@AuthenticationPrincipal AuthUser me, @PathVariable String id, @PathVariable String deliveryId,
+            @RequestBody com.webinger.collab.order.service.OrderCollabService.MetricsInput body) {
+        return collab.saveMetrics(me, id, deliveryId, body);
     }
 
     @PostMapping("/orders/{id}/brand-review")

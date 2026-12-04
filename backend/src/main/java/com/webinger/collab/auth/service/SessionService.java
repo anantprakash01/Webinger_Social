@@ -57,6 +57,24 @@ public class SessionService {
         return issue(user, s, now);
     }
 
+    /**
+     * FR-82 read-only "view as": a session for `target` marked with the admin, with an access token only — no refresh
+     * token, so it ends when the token expires, and the admin's own sign-in is left alone. The JWT filter refuses
+     * every change made through it (403 READ_ONLY_IMPERSONATION).
+     */
+    @Transactional
+    public Issued openImpersonation(User target, User admin) {
+        Instant now = clock.instant();
+        AuthSession s = new AuthSession();
+        s.setPublicId(Ulid.next(now.toEpochMilli()));
+        s.setUserId(target.getId());
+        s.setImpersonatorId(admin.getId());
+        s.setCreatedAt(now);
+        s.setLastUsedAt(now);
+        sessions.save(s);
+        return new Issued(target, jwt.issue(target.getPublicId(), s.getPublicId()), jwt.ttl().toSeconds(), null, null);
+    }
+
     /** Refresh: rotate the token in the same family. */
     @Transactional(noRollbackFor = ApiException.class)
     public Issued rotate(String rawRefresh) {

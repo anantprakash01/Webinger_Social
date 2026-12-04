@@ -68,6 +68,16 @@ public class OrderNotifications {
                 toBrand.accept("Dispute resolved — refund", refund + " was refunded for “" + t + "”.");
                 toCreator.accept("Dispute resolved", refund + " was refunded to the brand for “" + t + "”.");
             }
+            case "DRAFT_SHARED" -> toBrand.accept(creator + " shared a draft", "Approve the draft for “" + t + "” or ask for changes before it's posted.");
+            case "DRAFT_APPROVED" -> toCreator.accept("Draft approved", e.brandName() + " approved your draft for “" + t + "”. Go ahead and post it, then deliver.");
+            case "DRAFT_CHANGES_REQUESTED" -> toCreator.accept("Changes requested on your draft",
+                    e.brandName() + (e.note() != null ? ": “" + e.note() + "”" : " asked for changes to “" + t + "”."));
+            case "SHIPPED" -> toCreator.accept("Product shipped to you", e.brandName() + " shipped the product for “" + t + "”" + (e.note() != null ? " — " + e.note() : "") + ".");
+            case "RECEIVED" -> toBrand.accept("Product received", creator + " received the product for “" + t + "”.");
+            case "EXTENSION_REQUESTED" -> toBrand.accept(creator + " asked for more time", "“" + t + "”" + (e.note() != null ? ": " + e.note() : "") + ". Accept or decline on the order page.");
+            case "EXTENSION_ACCEPTED" -> toCreator.accept("More time granted", e.brandName() + " moved the due date of “" + t + "”.");
+            case "EXTENSION_DECLINED" -> toCreator.accept("Request for more time declined", "The due date of “" + t + "” stays the same.");
+            case "METRICS_ADDED" -> toBrand.accept("Post results added", creator + " added views and engagement for “" + t + "”.");
             case "ADMIN_CANCEL" -> {
                 String refund = Rupees.format(e.refundedCents());
                 toBrand.accept("Order cancelled by our team", "“" + t + "” was cancelled and " + refund + " refunded to your payment method.");

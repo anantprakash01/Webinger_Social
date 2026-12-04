@@ -47,13 +47,15 @@ public class DemoDataSeeder implements ApplicationRunner {
     private final OrderDemoData orderData;
     private final PayoutService payoutService;
     private final CampaignDemoData campaignData;
+    private final AdminDemoData adminData;
     private final PackageRepository packages;
 
     public DemoDataSeeder(UserRepository users, BrandProfileRepository brands, CreatorProfileRepository creators, PasswordEncoder passwords, Clock clock,
             SocialAccountRepository socials, PackageRepository packages, PortfolioItemRepository portfolio, PayoutAccountRepository payouts, OrderService orders,
             PaymentService payments, PayoutService payoutService,
             com.webinger.collab.chat.service.ChatService chat, com.webinger.collab.campaign.repository.CampaignRepository campaignRepo,
-            com.webinger.collab.campaign.repository.CampaignApplicationRepository applicationRepo) {
+            com.webinger.collab.campaign.repository.CampaignApplicationRepository applicationRepo, com.webinger.collab.admin.repository.ReportRepository reportRepo) {
+        this.adminData = new AdminDemoData(reportRepo);
         this.campaignData = new CampaignDemoData(users, brands, campaignRepo, applicationRepo);
         this.payoutService = payoutService;
         this.users = users;
@@ -84,9 +86,10 @@ public class DemoDataSeeder implements ApplicationRunner {
         creator(ivy, null, "DRAFT", "NOT_STARTED", at);
         User sam = user("01JD0000000000000000ADMIN1", "admin@demo.test", "Sam Mehta", Role.ADMIN, true, hash, at);
         creatorData.catalogue(hash, clock.instant());
-        orderData.seed(maya, leo, sam, leoProfile, packages.findByCreatorId(leoProfile.getId()), clock.instant());
+        String maskedMessage = orderData.seed(maya, leo, sam, leoProfile, packages.findByCreatorId(leoProfile.getId()), clock.instant());
         payoutService.startWeeklySchedule(clock.instant());
         campaignData.seed(maya, leo, hash, clock.instant());
+        adminData.seed(maya, leo, sam, maskedMessage, "anayabeauty", clock.instant());
         log.info("Demo accounts created (password {}): brand@demo.test, unverified@demo.test, creator@demo.test, newcreator@demo.test, admin@demo.test, "
                 + "plus {} invented creators (<username>@creators.demo.test)", DEMO_PASSWORD, CreatorDemoData.PEOPLE.size());
     }
