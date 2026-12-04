@@ -21,6 +21,8 @@ public interface MessageRepository extends JpaRepository<Message, Long> {
 
     Optional<Message> findByPublicId(String publicId);
 
+    List<Message> findBySenderUserIdOrderByIdAsc(Long senderUserId);
+
     long countByConversationIdAndSenderUserIdNotAndReadAtIsNull(Long conversationId, Long viewerId);
 
     @Query("select m.conversationId, count(m) from Message m where m.conversationId in :ids and m.senderUserId <> :viewer and m.readAt is null group by m.conversationId")

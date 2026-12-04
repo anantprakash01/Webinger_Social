@@ -96,6 +96,15 @@ public class OrderLookup {
                 o.getPaymentRefundedCents(), o.amounts().totalCents(), o.getCreatedAt())).toList();
     }
 
+    private static final java.util.Set<String> OPEN = java.util.Set.of("PENDING_ACCEPTANCE", "IN_PROGRESS", "DELIVERED", "DISPUTED");
+
+    /** Orders still running for this brand or creator (account deletion waits for them). */
+    @Transactional(readOnly = true)
+    public long openOrdersOf(Long userId) {
+        return java.util.stream.Stream.concat(orders.findByBrandUserId(userId).stream(), orders.findByCreatorUserId(userId).stream())
+                .filter(o -> OPEN.contains(o.getStatus().name())).count();
+    }
+
     public long openDisputes() {
         return disputes.countByStatus("OPEN");
     }

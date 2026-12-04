@@ -340,4 +340,10 @@ public class PaymentService {
         upi.setCreatedAt(at.minus(Duration.ofDays(30)));
         methods.save(upi);
     }
+
+    /** Account deletion (DPDP, FR-06): saved cards and UPI IDs are removed. */
+    @Transactional
+    public void deleteMethodsOf(Long userId) {
+        methods.deleteAll(methods.findByUserIdOrderByCreatedAtDescIdDesc(userId));
+    }
 }

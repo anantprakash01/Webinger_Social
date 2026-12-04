@@ -588,4 +588,18 @@ public class CreatorService {
             touch(p);
         }
     }
+
+    /** Account deletion (DPDP, FR-06): the creator's public details go; orders and payouts keep the profile row. */
+    @org.springframework.transaction.annotation.Transactional
+    public void anonymise(Long userId) {
+        profiles.findByUserId(userId).ifPresent(p -> {
+            p.setDisplayName("Deleted creator");
+            p.setBio(null);
+            p.setPhotoUrl(null);
+            p.getCoverUrls().clear();
+            p.setUpdatedAt(clock.instant());
+            socials.deleteAll(socials.findByCreatorId(p.getId()));
+            portfolio.deleteAll(portfolio.findByCreatorIdOrderBySortOrderAsc(p.getId()));
+        });
+    }
 }

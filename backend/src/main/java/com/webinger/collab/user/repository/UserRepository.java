@@ -13,6 +13,8 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     boolean existsByEmail(String email);
 
+    java.util.List<User> findByDeletionScheduledForLessThanEqual(java.time.Instant at);
+
     Optional<User> findByReferralCode(String referralCode);
 
     boolean existsByReferralCode(String referralCode);

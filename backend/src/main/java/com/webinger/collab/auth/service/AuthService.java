@@ -141,7 +141,8 @@ public class AuthService {
 
     /* ---------- one-time links ---------- */
 
-    private void sendVerification(User u) {
+    /** A new verification link (also after an email change, v2.2). */
+    public void sendVerification(User u) {
         String token = issueToken(u, OneTimeToken.Kind.VERIFY_EMAIL);
         messages.email(u.getEmail(), "Confirm your email address",
                 "Hi " + u.getName() + ", confirm your email to start " + (u.getRole() == Role.BRAND ? "booking creators" : "accepting orders") + ". The link works for 24 hours.",

@@ -128,4 +128,14 @@ public class BrandService {
             return c.fail("website", "Enter a website like yourbrand.com");
         }
     }
+
+    /** Account deletion (DPDP, FR-06): website and logo go; the company name stays on past orders and invoices. */
+    @Transactional
+    public void anonymise(Long brandUserId) {
+        brands.findByUserId(brandUserId).ifPresent(b -> {
+            b.setWebsite(null);
+            b.setLogoUrl(null);
+            b.setUpdatedAt(clock.instant());
+        });
+    }
 }
