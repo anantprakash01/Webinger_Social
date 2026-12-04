@@ -39,7 +39,8 @@ class OrderDemoData {
         return now.minus(Duration.ofMinutes((long) (hours * 60)));
     }
 
-    void seed(User brand, User leo, User admin, CreatorProfile leoProfile, List<CreatorPackage> leoPackages, Instant now) {
+    /** Returns the id of Leo's masked chat message (the demo report on it points there). */
+    String seed(User brand, User leo, User admin, CreatorProfile leoProfile, List<CreatorPackage> leoPackages, Instant now) {
         payments.seedSavedMethods(brand.getId(), now);
         AuthUser maya = new AuthUser(brand.getId(), brand.getPublicId(), Role.BRAND, null, null);
         Actor b = new Actor(brand.getId(), Role.BRAND, true);
@@ -60,7 +61,7 @@ class OrderDemoData {
         AuthUser leoUser = new AuthUser(leo.getId(), leo.getPublicId(), Role.CREATOR, null, null);
         String conv = chat.conversationIdOfOrder(active.getId());
         chat.send(maya, conv, new com.webinger.collab.chat.service.ChatService.MessageInput("Hi Leo! Excited for this one. Any questions on the brief?", null));
-        chat.send(leoUser, conv, new com.webinger.collab.chat.service.ChatService.MessageInput("All clear, thanks. I will film on Saturday. Can I call you on 98765 43210 if needed?", null));
+        String masked = chat.send(leoUser, conv, new com.webinger.collab.chat.service.ChatService.MessageInput("All clear, thanks. I will film on Saturday. Can I call you on 98765 43210 if needed?", null)).id();
         chat.send(maya, conv, new com.webinger.collab.chat.service.ChatService.MessageInput("Sure, let us keep it here for now. Looking forward to the draft!", null));
         orders.seedOrder(maya, leoProfile, reel, brief, ago(now, 12 * d), List.of(step(EventType.ACCEPT, c, ago(now, 11 * d))));
         // Delivered: the brand has 2 days left, and one auto-approves in 2 hours.
@@ -85,6 +86,7 @@ class OrderDemoData {
         // Closed: declined by Leo, and cancelled by the brand.
         orders.seedOrder(maya, leoProfile, youtube, brief, ago(now, 15 * d), List.of(step(EventType.DECLINE, c, ago(now, 14 * d), "Fully booked this month.")));
         orders.seedOrder(maya, leoProfile, tiktok, brief, ago(now, 9 * d), List.of(step(EventType.CANCEL, b, ago(now, 9 * d - 2))));
+        return masked;
     }
 
     /** A full refund is what the brand paid: price + fee + GST on the fee (Leo is not GST-registered; Saltbay is in Karnataka). */

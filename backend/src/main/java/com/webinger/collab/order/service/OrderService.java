@@ -785,6 +785,15 @@ public class OrderService {
                 d.setRespondBy(s.at().plus(Duration.ofHours(OrderInputs.DISPUTE_RESPONSE_HOURS)));
                 d.setCreatedAt(s.at());
                 disputes.save(d);
+            } else if (s.event().type() == EventType.ADMIN_REFUND || s.event().type() == EventType.ADMIN_RELEASE) {
+                // An admin decision closes the open dispute (seed/orders.ts marks it RESOLVED).
+                disputes.findByOrderId(o.getId()).filter(d -> "OPEN".equals(d.getStatus())).ifPresent(d -> {
+                    d.setStatus("RESOLVED");
+                    d.setResolution(s.event().type() == EventType.ADMIN_RELEASE ? "RELEASE"
+                            : s.event().refundCents() >= o.getPaymentAmountCents() ? "FULL_REFUND" : "PARTIAL_REFUND");
+                    d.setRefundCents(s.event().type() == EventType.ADMIN_RELEASE ? 0L : s.event().refundCents());
+                    d.setResolvedAt(s.at());
+                });
             }
         }
         return o;

@@ -46,6 +46,56 @@ public class FeeService {
                 });
     }
 
+    // ---------- Admin (FR-83) ----------
+
+    public static final int MAX_FEE_BPS = 3000; // 30%
+
+    public record FeeEntry(String plan, int brandFeeBps, int creatorFeeBps, java.time.Instant effectiveFrom, String changedBy) {}
+
+    public record FeeSettings(FeeEntry current, List<FeeEntry> plans, List<FeeEntry> history) {}
+
+    public record FeeUpdate(String plan, Integer brandFeeBps, Integer creatorFeeBps) {}
+
+    private FeeEntry entry(FeeConfig c, java.util.Map<Long, String> names) {
+        return new FeeEntry(c.getPlan(), c.getBrandFeeBps(), c.getCreatorFeeBps(), c.getEffectiveFrom(), c.getChangedBy() == null ? null : names.get(c.getChangedBy()));
+    }
+
+    private FeeEntry current(String plan, java.util.Map<Long, String> names) {
+        return configs.findFirstByPlanOrderByEffectiveFromDescIdDesc(plan).map(c -> entry(c, names)).orElseGet(() -> {
+            FeeRates r = ratesFor(plan);
+            return new FeeEntry(plan, r.brandFeeBps(), r.creatorFeeBps(), java.time.Instant.EPOCH, null);
+        });
+    }
+
+    /** GET /admin/fees: the Free plan's fees, each plan's current fees, and every change, newest first. */
+    @Transactional(readOnly = true)
+    public FeeSettings settings(java.util.function.Function<java.util.Collection<Long>, java.util.Map<Long, String>> namesOf) {
+        List<FeeConfig> all = configs.findAllByOrderByEffectiveFromDescIdDesc();
+        java.util.Map<Long, String> names = namesOf.apply(all.stream().map(FeeConfig::getChangedBy).filter(java.util.Objects::nonNull).distinct().toList());
+        return new FeeSettings(current("FREE", names), PLANS.stream().map(p -> current(p.plan(), names)).toList(), all.stream().map(c -> entry(c, names)).toList());
+    }
+
+    /** PUT /admin/fees: a new fee row for one plan (default FREE); applies to new orders only. Returns the previous rates. */
+    @Transactional
+    public FeeRates update(Long adminId, FeeUpdate in, java.time.Instant now) {
+        com.webinger.collab.common.web.FieldCheck c = new com.webinger.collab.common.web.FieldCheck();
+        String plan = in.plan() == null ? "FREE" : in.plan();
+        c.oneOf("plan", plan, java.util.Set.of("FREE", "PRO", "PREMIUM"), "Choose a plan.");
+        String tooBig = "At most " + MAX_FEE_BPS + " bps (" + MAX_FEE_BPS / 100 + "%).";
+        c.whole("brandFeeBps", in.brandFeeBps(), 0, MAX_FEE_BPS, "Enter a number of basis points.", "Cannot be negative.", tooBig);
+        c.whole("creatorFeeBps", in.creatorFeeBps(), 0, MAX_FEE_BPS, "Enter a number of basis points.", "Cannot be negative.", tooBig);
+        c.throwIfAny();
+        FeeRates before = ratesFor(plan);
+        FeeConfig row = new FeeConfig();
+        row.setPlan(plan);
+        row.setBrandFeeBps(in.brandFeeBps());
+        row.setCreatorFeeBps(in.creatorFeeBps());
+        row.setEffectiveFrom(now);
+        row.setChangedBy(adminId);
+        configs.save(row);
+        return before;
+    }
+
     /** GET /fees: the Free plan's rates and every plan's offer. */
     @Transactional(readOnly = true)
     public PublicFees publicFees() {

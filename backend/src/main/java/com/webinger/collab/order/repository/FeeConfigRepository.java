@@ -6,4 +6,6 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface FeeConfigRepository extends JpaRepository<FeeConfig, Long> {
     Optional<FeeConfig> findFirstByPlanOrderByEffectiveFromDescIdDesc(String plan);
+
+    java.util.List<FeeConfig> findAllByOrderByEffectiveFromDescIdDesc();
 }

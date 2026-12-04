@@ -516,6 +516,12 @@ public class CreatorService {
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "No creator with that username.", "CREATOR_NOT_FOUND"));
     }
 
+    /** Any creator by username, whatever their status (reports about a creator). */
+    @Transactional(readOnly = true)
+    public java.util.Optional<CreatorProfile> profileByUsername(String username) {
+        return profiles.findByUsername(username == null ? "" : username.trim().toLowerCase(java.util.Locale.ROOT));
+    }
+
     /** A package and its owner, for a quote or checkout. */
     public record PackageOffer(CreatorPackage pkg, CreatorProfile owner) {}
 

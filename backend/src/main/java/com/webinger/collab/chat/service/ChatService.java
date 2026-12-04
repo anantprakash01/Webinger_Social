@@ -123,6 +123,15 @@ public class ChatService {
         return conversations.findFirstByOrderIdIsNullAndBrandUserIdAndCreatorUserId(brandUserId, creatorUserId).map(Conversation::getPublicId).orElse(null);
     }
 
+    /** A message, for a report about it: its text and its conversation's id. */
+    public record MessageFacts(String body, String conversationId) {}
+
+    @Transactional(readOnly = true)
+    public java.util.Optional<MessageFacts> message(String publicId) {
+        return messages.findByPublicId(publicId)
+                .flatMap(m -> conversations.findById(m.getConversationId()).map(c -> new MessageFacts(m.getBody(), c.getPublicId())));
+    }
+
     // ---------- Helpers ----------
 
     private Conversation mine(AuthUser me, String id) {
