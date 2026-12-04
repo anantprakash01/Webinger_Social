@@ -19,7 +19,7 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 public class SecurityConfig {
 
     @Bean
-    SecurityFilterChain api(HttpSecurity http, JwtAuthFilter jwtFilter, ProblemAuthenticationEntryPoint problems) throws Exception {
+    SecurityFilterChain api(HttpSecurity http, JwtAuthFilter jwtFilter, RateLimitFilter rateLimit, ProblemAuthenticationEntryPoint problems) throws Exception {
         http.csrf(c -> c.disable())
                 .cors(c -> {})
                 .httpBasic(b -> b.disable())
@@ -45,13 +45,23 @@ public class SecurityConfig {
                         .requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**").permitAll()
                         .requestMatchers("/error").permitAll()
                         .anyRequest().authenticated())
-                .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class);
+                .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class)
+                // After the JWT filter, so the limit can be per user (CLAUDE.md §5).
+                .addFilterAfter(rateLimit, JwtAuthFilter.class);
         return http.build();
     }
 
     /** The JWT filter runs inside the security chain only, not a second time as a plain servlet filter. */
     @Bean
     org.springframework.boot.web.servlet.FilterRegistrationBean<JwtAuthFilter> jwtFilterRegistration(JwtAuthFilter f) {
+        var r = new org.springframework.boot.web.servlet.FilterRegistrationBean<>(f);
+        r.setEnabled(false);
+        return r;
+    }
+
+    /** The rate-limit filter, like the JWT filter, runs inside the security chain only. */
+    @Bean
+    org.springframework.boot.web.servlet.FilterRegistrationBean<RateLimitFilter> rateLimitFilterRegistration(RateLimitFilter f) {
         var r = new org.springframework.boot.web.servlet.FilterRegistrationBean<>(f);
         r.setEnabled(false);
         return r;
