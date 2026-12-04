@@ -5,11 +5,19 @@
  *
  * The mock keeps its data in sessionStorage, so the whole journey happens in one browser tab and
  * the roles take turns by signing out and in.
+ *
+ * With E2E_API=http the same journey runs against the Spring Boot API (demo profile): the email link
+ * comes from the backend's demo outbox, pictures are real uploads, and the new creator is unique per run.
  */
 import { expect, test, type Page } from '@playwright/test';
 
+const HTTP = process.env.E2E_API === 'http';
 const PASSWORD = 'smoke-pass-2026';
-const CREATOR = { name: 'Nova Quill', email: 'nova.quill@smoke.test', username: 'novaquill' };
+// The API keeps its data between runs, so each run there signs up a new creator.
+const RUN = HTTP ? Date.now().toString(36).slice(-5) : '';
+const CREATOR = { name: 'Nova Quill', email: `nova.quill${RUN}@smoke.test`, username: `novaquill${RUN}` };
+/** A 1×1 PNG, for real uploads in http mode. */
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==', 'base64');
 
 async function logIn(page: Page, email: string, password = 'demo1234') {
   await page.goto('/login');
@@ -26,8 +34,26 @@ async function signOut(page: Page) {
 
 async function pickDemoImage(page: Page, label: string) {
   const picker = page.locator('.imgpick').filter({ has: page.locator('.field__label', { hasText: label }) });
+  if (HTTP) {
+    await picker.locator('input[type=file]').setInputFiles({ name: 'photo.png', mimeType: 'image/png', buffer: PNG });
+    await expect(picker.locator('.imgpick__preview img')).toBeVisible();
+    return;
+  }
   await picker.getByRole('button', { name: 'Use a demo image' }).click();
   await page.getByRole('button', { name: 'Demo image 3' }).click();
+}
+
+/** The verification link: the mock's demo inbox, or the backend's demo outbox in http mode. */
+async function openVerificationLink(page: Page) {
+  if (!HTTP) {
+    await page.getByRole('link', { name: 'Open the link from this email' }).click();
+    return;
+  }
+  const res = await page.request.get(`/api/v1/dev/outbox?to=${encodeURIComponent(CREATOR.email)}`);
+  const mails = (await res.json()) as Array<{ subject: string; link: string | null }>;
+  const link = mails.find((m) => m.subject === 'Confirm your email address')?.link;
+  expect(link).toBeTruthy();
+  await page.goto(link!);
 }
 
 const cents = (s: string) => Math.round(Number(s.replace(/[^0-9.]/g, '')) * 100);
@@ -36,7 +62,7 @@ const availableBalance = (page: Page) => page.locator('.stat').filter({ hasText:
 test('a new creator gets booked and paid', async ({ page }) => {
   // 1. Sign up as a creator and verify the email (FR-01, FR-02).
   await page.goto('/');
-  await page.evaluate(() => sessionStorage.clear());
+  if (!HTTP) await page.evaluate(() => sessionStorage.clear());
   await page.goto('/signup?role=creator');
   await page.getByLabel('Your name').fill(CREATOR.name);
   await page.getByLabel('Email').fill(CREATOR.email);
@@ -44,7 +70,7 @@ test('a new creator gets booked and paid', async ({ page }) => {
   await page.getByRole('checkbox', { name: /I agree to the Terms/ }).check();
   await page.getByRole('button', { name: 'Create account' }).click();
   await page.waitForURL('**/verify-email');
-  await page.getByRole('link', { name: 'Open the link from this email' }).click();
+  await openVerificationLink(page);
   await expect(page.getByText(`${CREATOR.email} is verified`)).toBeVisible();
   await page.getByRole('link', { name: 'Continue' }).click();
   await page.waitForURL('**/creator/**');
@@ -53,6 +79,7 @@ test('a new creator gets booked and paid', async ({ page }) => {
   await page.goto('/creator/onboarding?step=profile');
   await expect(page.getByRole('heading', { name: '1. Profile' })).toBeVisible();
   await pickDemoImage(page, 'Profile photo');
+  if (HTTP) await page.getByLabel('Username').fill(CREATOR.username);
   await expect(page.getByLabel('Username')).toHaveValue(CREATOR.username);
   await page.getByLabel('Bio').fill('Small-batch ceramics, slow mornings and honest reviews of things for the home.');
   await page.getByLabel('Country').selectOption('CA');

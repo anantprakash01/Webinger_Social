@@ -6,6 +6,9 @@
  *   npm run dev                       # in another terminal (mock mode)
  *   npm run check:layout              # checks http://localhost:5173
  *   npm run check:layout -- http://localhost:5181 ./shots
+ *
+ * Against the real API (VITE_API_MODE=http), failed API calls are problems too, except the expected 401s
+ * (no session yet at start-up, or after signing out).
  */
 import { mkdirSync } from 'node:fs';
 import { chromium } from '@playwright/test';
@@ -64,6 +67,20 @@ const AS_ADMIN = [
 const problems = [];
 const browser = await chromium.launch({ channel: 'msedge' });
 
+/** The browser also logs the expected start-up 401 (no session yet) as a console error; watchApi reports real ones. */
+const expected401 = (m) => m.text().startsWith('Failed to load resource') && m.text().includes('status of 401');
+
+/** In http mode: every API answer of 400 or more, apart from the 401s a signed-out app expects. */
+function watchApi(page, label) {
+  page.on('response', (r) => {
+    const url = new URL(r.url());
+    if (!url.pathname.startsWith('/api/') || r.status() < 400) return;
+    const path = url.pathname.replace(/^\/api\/v1/, '');
+    if (r.status() === 401 && (path === '/auth/refresh' || path === '/me')) return;
+    problems.push(`${label} API ${r.request().method()} ${path}${url.search} -> ${r.status()}`);
+  });
+}
+
 async function check(page, width, name, path) {
   if (path) await page.goto(base + path, { waitUntil: 'networkidle' });
   await page.waitForTimeout(600);
@@ -78,7 +95,8 @@ for (const width of [360, 1280]) {
   const ctx = await browser.newContext({ viewport: { width, height: 800 } });
   const page = await ctx.newPage();
   page.on('pageerror', (e) => problems.push(`${width}px page error: ${e.message}`));
-  page.on('console', (m) => m.type() === 'error' && problems.push(`${width}px console error: ${m.text()}`));
+  page.on('console', (m) => m.type() === 'error' && !expected401(m) && problems.push(`${width}px console error: ${m.text()}`));
+  watchApi(page, `${width}px`);
   for (const [name, path] of PUBLIC) await check(page, width, name, path);
 
   // Guest buys a package → logs in as a brand → lands on checkout.
@@ -136,7 +154,8 @@ for (const width of [360, 1280]) {
   const a = await browser.newContext({ viewport: { width, height: 800 } });
   const ap = await a.newPage();
   ap.on('pageerror', (e) => problems.push(`${width}px page error: ${e.message}`));
-  ap.on('console', (m) => m.type() === 'error' && problems.push(`${width}px console error: ${m.text()}`));
+  ap.on('console', (m) => m.type() === 'error' && !expected401(m) && problems.push(`${width}px console error: ${m.text()}`));
+  watchApi(ap, `${width}px admin`);
   await ap.goto(`${base}/login`, { waitUntil: 'networkidle' });
   await ap.getByLabel('Email').fill('admin@demo.test');
   await ap.getByLabel('Password', { exact: true }).fill('demo1234');
@@ -165,7 +184,8 @@ for (const width of [360, 1280]) {
     const c = await browser.newContext({ viewport: { width, height: 800 } });
     const p = await c.newPage();
     p.on('pageerror', (e) => problems.push(`${width}px page error: ${e.message}`));
-    p.on('console', (m) => m.type() === 'error' && problems.push(`${width}px console error: ${m.text()}`));
+    p.on('console', (m) => m.type() === 'error' && !expected401(m) && problems.push(`${width}px console error: ${m.text()}`));
+    watchApi(p, `${width}px ${email.split('@')[0]}`);
     await p.goto(`${base}/login`, { waitUntil: 'networkidle' });
     await p.getByLabel('Email').fill(email);
     await p.getByLabel('Password', { exact: true }).fill('demo1234');
