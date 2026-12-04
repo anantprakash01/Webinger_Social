@@ -42,8 +42,11 @@ public class AuthService {
     private final PasswordEncoder passwords;
     private final GoogleIdentityVerifier google;
     private final Clock clock;
+    private final com.webinger.collab.promo.service.PromoService promos;
 
-    public AuthService(UserService users, SessionService sessions, OneTimeTokenRepository tokens, MessagingService messages, PasswordEncoder passwords, GoogleIdentityVerifier google, Clock clock) {
+    public AuthService(UserService users, SessionService sessions, OneTimeTokenRepository tokens, MessagingService messages, PasswordEncoder passwords, GoogleIdentityVerifier google, Clock clock,
+            @org.springframework.context.annotation.Lazy com.webinger.collab.promo.service.PromoService promos) {
+        this.promos = promos;
         this.users = users;
         this.sessions = sessions;
         this.tokens = tokens;
@@ -58,8 +61,10 @@ public class AuthService {
     public SessionService.Issued register(RegisterRequest r) {
         if (users.findByEmail(r.email()).isPresent())
             throw new ApiException(HttpStatus.CONFLICT, "This email already has an account. Sign in instead.", "EMAIL_TAKEN", List.of(new FieldErrorDto("email", "This email already has an account.")));
-        // Referral codes (v3.3) are checked once the promos module is ported; until then the code is ignored.
+        // v3.3: a referral code must exist and belong to the same role, checked before the account is created.
+        java.util.Optional<User> referrer = promos.resolveReferral(r.referralCode(), Role.valueOf(r.role()));
         User u = users.create(r.email(), r.name(), Role.valueOf(r.role()), passwords.encode(r.password()), null, false);
+        referrer.ifPresent(ref -> promos.linkReferral(u, ref));
         sendVerification(u);
         return sessions.open(u);
     }

@@ -112,6 +112,7 @@ public class OrderService {
     private final com.webinger.collab.campaign.service.CampaignLookup campaigns;
     private final TransactionTemplate tx;
     private final DisputeViews disputeViews;
+    private final com.webinger.collab.promo.service.PromoService promos;
     private final Clock clock;
 
     public OrderService(OrderRepository orders, OrderBriefRepository briefs, OrderEventRepository events, DeliveryRepository deliveries, DisputeRepository disputes,
@@ -121,7 +122,9 @@ public class OrderService {
             com.webinger.collab.order.repository.BrandReviewRepository brandReviews, OrderLookup lookup, com.webinger.collab.order.repository.OrderDraftRepository draftRepo,
             com.webinger.collab.order.repository.OrderShipmentRepository shipments, com.webinger.collab.order.repository.OrderExtensionRepository extensions,
             com.webinger.collab.notification.service.NotificationService notifications,
-            @org.springframework.context.annotation.Lazy com.webinger.collab.campaign.service.CampaignLookup campaigns, DisputeViews disputeViews) {
+            @org.springframework.context.annotation.Lazy com.webinger.collab.campaign.service.CampaignLookup campaigns, DisputeViews disputeViews,
+            @org.springframework.context.annotation.Lazy com.webinger.collab.promo.service.PromoService promos) {
+        this.promos = promos;
         this.disputeViews = disputeViews;
         this.brandReviews = brandReviews;
         this.lookup = lookup;
@@ -197,13 +200,16 @@ public class OrderService {
                 usage == null ? null : "Paid ads for " + usage + " days", null);
     }
 
-    /** Promo codes and referral credits arrive with the promos module; until then no code exists and no one has credit. */
-    private static Discount discountFor(String promoCode) {
-        if (promoCode != null && !promoCode.isBlank()) {
-            throw ApiException.field(HttpStatus.UNPROCESSABLE_CONTENT, "That code doesn’t exist. Check the spelling.", "PROMO_NOT_FOUND", "promoCode",
-                    "That code doesn’t exist. Check the spelling.");
+    /** Promo code and credits (v3.3) on top of the undiscounted amounts: the promos module checks the code. */
+    private com.webinger.collab.promo.service.PromoService.Applied discountFor(AuthUser me, OrderAmounts undiscounted, String promoCode, boolean useCredits) {
+        if ((promoCode == null || promoCode.isBlank()) && !useCredits) {
+            return new com.webinger.collab.promo.service.PromoService.Applied(null, null, 0, 0, promos.creditBalance(me.userId()), null);
         }
-        return Discount.NONE;
+        return promos.discountFor(me.userId(), undiscounted.priceCents(), undiscounted.totalCents(), promoCode, useCredits);
+    }
+
+    private static Discount toDiscount(com.webinger.collab.promo.service.PromoService.Applied a) {
+        return new Discount(a.promoCode(), a.promoCents(), a.creditCents());
     }
 
     // ---------- Quote and checkout (FR-30, FR-31, FR-60) ----------
@@ -245,10 +251,12 @@ public class OrderService {
         FeeRates rates = fees.ratesFor(brand.plan());
         Money.Fees f = Money.fees(priceCents, rates);
         Money.Taxes t = taxesFor(f, brand, creator);
-        Discount d = discountFor(blankToNull(q.get("promoCode")));
+        var a = discountFor(me, new OrderAmounts(priceCents, f.brandFeeCents(), f.creatorFeeCents(), t, 0, 0), blankToNull(q.get("promoCode")),
+                "true".equalsIgnoreCase(q.get("useCredits")));
+        Discount d = toDiscount(a);
         OrderAmounts m = new OrderAmounts(priceCents, f.brandFeeCents(), f.creatorFeeCents(), t, d.promoCents(), d.creditCents());
         return new Quote(pkg != null ? "PACKAGE" : "CUSTOM_OFFER", creatorParty(creator), pkg, priceCents, f.brandFeeCents(), m.totalCents(), rates.brandFeeBps(),
-                Catalog.CURRENCY, (int) OrderStateMachine.ACCEPT_WINDOW.toHours(), toTaxes(t), d, m.paidCents(), 0, null);
+                Catalog.CURRENCY, (int) OrderStateMachine.ACCEPT_WINDOW.toHours(), toTaxes(t), d, m.paidCents(), a.creditBalanceCents(), a.promoDescription());
     }
 
     private static String blankToNull(String s) {
@@ -272,14 +280,15 @@ public class OrderService {
             line = new Line("CUSTOM_OFFER", null, o.title(), o.platform(), o.deliverables(), o.priceCents(), o.deliveryDays(), OrderStateMachine.MAX_REVISIONS, List.of(),
                     null, null);
         }
-        return placeOrder(me, creator, line, body.brief(), body.payment(), body.promoCode(), clock.instant()).getPublicId();
+        return placeOrder(me, creator, line, body.brief(), body.payment(), body.promoCode(), Boolean.TRUE.equals(body.useCredits()), clock.instant()).getPublicId();
     }
 
     /**
      * Checkout core, shared with campaign hiring later (FR-42: same flow). The payment is verified for the exact
      * amount before the order exists, so a failed or forged payment never creates one (FR-30: authorised, not captured).
      */
-    Order placeOrder(AuthUser me, CreatorProfile creator, Line line, BriefInput brief, PaymentService.PaymentProof proof, String promoCode, Instant now) {
+    Order placeOrder(AuthUser me, CreatorProfile creator, Line line, BriefInput brief, PaymentService.PaymentProof proof, String promoCode, boolean useCredits,
+            Instant now) {
         creators.assertTakingOrders(creator);
         Actor actor = actorOf(me);
         if (!actor.emailVerified()) throw new ApiException(HttpStatus.FORBIDDEN, "Verify your email before placing orders.", "EMAIL_NOT_VERIFIED");
@@ -287,11 +296,14 @@ public class OrderService {
         FeeRates rates = fees.ratesFor(brand.plan());
         Money.Fees f = Money.fees(line.priceCents(), rates);
         Money.Taxes t = taxesFor(f, brand, creator);
-        Discount d = discountFor(promoCode);
-        OrderAmounts amounts = new OrderAmounts(line.priceCents(), f.brandFeeCents(), f.creatorFeeCents(), t, d.promoCents(), d.creditCents());
+        var a = discountFor(me, new OrderAmounts(line.priceCents(), f.brandFeeCents(), f.creatorFeeCents(), t, 0, 0), promoCode, useCredits);
+        OrderAmounts amounts = new OrderAmounts(line.priceCents(), f.brandFeeCents(), f.creatorFeeCents(), t, a.promoCents(), a.creditCents());
         OrderState state = OrderStateMachine.create(creator.getUserId(), actor, line.priceCents(), line.deliveryDays(), line.maxRevisions(), amounts, now);
         Verified paid = payments.verify(me, proof, amounts.paidCents(), "ORDER");
-        return saveNewOrder(state, rates, line, brief, paid.method(), paid.methodLabel(), paid.razorpayPaymentId(), now, paid);
+        Order o = saveNewOrder(state, rates, line, brief, paid.method(), paid.methodLabel(), paid.razorpayPaymentId(), now, paid);
+        o.setPromoCode(a.promoCode());
+        promos.commit(me.userId(), o.getId(), o.getPublicId(), a);
+        return o;
     }
 
     private Order saveNewOrder(OrderState state, FeeRates rates, Line line, BriefInput brief, String method, String methodLabel, String razorpayPaymentId, Instant now,
@@ -544,7 +556,7 @@ public class OrderService {
             int deliveryDays, String requirements, PaymentService.PaymentProof proof) {
         Line line = new Line("CAMPAIGN", null, title, platform, deliverables, priceCents, deliveryDays, OrderStateMachine.MAX_REVISIONS, List.of(), null, campaignId);
         BriefInput brief = new BriefInput(requirements, false, null, List.of(), List.of());
-        return placeOrder(me, creator, line, brief, proof, null, clock.instant()).getPublicId();
+        return placeOrder(me, creator, line, brief, proof, null, false, clock.instant()).getPublicId();
     }
 
     // ---------- Reading ----------

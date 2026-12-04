@@ -66,6 +66,26 @@ public class OrderLookup {
 
     /** Open disputes (admin summary). */
     @Transactional(readOnly = true)
+    /** What the promos module needs after a transition: the status and what the brand paid and got back. */
+    public record Settlement(Long id, String publicId, String status, long paidCents, long refundedCents, Long brandUserId, Long creatorUserId) {
+        /** Closed unaccepted, or refunded in full: the brand ended up paying nothing. */
+        public boolean brandPaidNothing() {
+            return "CLOSED".equals(status) || ("REFUNDED".equals(status) && refundedCents >= paidCents);
+        }
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<Settlement> settlement(String publicId) {
+        return orders.findByPublicId(publicId).map(o -> new Settlement(o.getId(), o.getPublicId(), o.getStatus().name(), o.getPaymentAmountCents(),
+                o.getPaymentRefundedCents(), o.getBrandUserId(), o.getCreatorUserId()));
+    }
+
+    /** A brand has had its first order once any order of theirs was not closed unaccepted (first-order-only codes). */
+    @Transactional(readOnly = true)
+    public boolean hadOrder(Long brandUserId) {
+        return orders.existsByBrandUserIdAndStatusNot(brandUserId, OrderStateMachine.Status.CLOSED);
+    }
+
     public long openDisputes() {
         return disputes.countByStatus("OPEN");
     }

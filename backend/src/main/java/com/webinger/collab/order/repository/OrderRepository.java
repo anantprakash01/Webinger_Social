@@ -23,6 +23,8 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
 
     boolean existsByBrandUserId(Long brandUserId);
 
+    boolean existsByBrandUserIdAndStatusNot(Long brandUserId, com.webinger.collab.order.service.OrderStateMachine.Status status);
+
     /** Orders a scheduled job may be due for (CLAUDE.md §4.3): unaccepted past the window, or delivered past review. */
     @Query("""
             select o.id from CollabOrder o

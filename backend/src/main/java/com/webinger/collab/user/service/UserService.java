@@ -53,6 +53,21 @@ public class UserService {
         return users.findByPublicId(publicId);
     }
 
+    // ---------- Referrals (v3.3) ----------
+
+    public Optional<User> findByReferralCode(String code) {
+        return users.findByReferralCode(code);
+    }
+
+    public boolean referralCodeTaken(String code) {
+        return users.existsByReferralCode(code);
+    }
+
+    /** The people this user invited, newest first. */
+    public java.util.List<User> referredBy(Long userId) {
+        return users.findByReferredByOrderByCreatedAtDesc(userId);
+    }
+
     /** Every account (admin user list). */
     public java.util.List<User> all() {
         return users.findAll();
