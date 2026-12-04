@@ -11,8 +11,8 @@ import lombok.Getter;
 import lombok.Setter;
 
 /**
- * disputes (FR-37): opened when the brand disputes a delivery. The creator's response, evidence and the
- * admin's resolution arrive with the disputes module (Weeks 16–18).
+ * disputes (FR-35, FR-81): opened when the brand disputes a delivery. The creator may respond once within
+ * 48 hours; both sides add evidence (DisputeEvidence); an admin resolves it (v3.1).
  */
 @Entity
 @Table(name = "disputes")
@@ -22,6 +22,9 @@ public class Dispute {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+
+    @Column(name = "public_id", updatable = false)
+    private String publicId;
 
     @Column(name = "order_id", nullable = false, updatable = false)
     private Long orderId;
@@ -53,4 +56,20 @@ public class Dispute {
 
     @Column(name = "resolved_at")
     private Instant resolvedAt;
+
+    @Column(name = "creator_response")
+    private String creatorResponse;
+
+    @Column(name = "responded_at")
+    private Instant respondedAt;
+
+    /** Why the admin decided as they did (RESOLUTION_REASONS in the mock). */
+    @Column(name = "resolution_reason")
+    private String resolutionReason;
+
+    @Column(name = "resolution_note")
+    private String resolutionNote;
+
+    @Column(name = "resolved_by")
+    private Long resolvedBy;
 }
