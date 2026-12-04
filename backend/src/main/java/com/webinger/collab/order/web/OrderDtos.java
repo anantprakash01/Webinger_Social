@@ -45,6 +45,8 @@ public final class OrderDtos {
 
     public record TaxParties(String platformGstin, String platformState, String brandGstin, String brandState, String creatorGstin) {}
 
+    public record BrandReviewDto(String id, int rating, String comment, Instant createdAt) {}
+
     public record BrandRating(Double ratingAvg, int ratingCount) {
         public static final BrandRating NONE = new BrandRating(null, 0);
     }
@@ -60,10 +62,11 @@ public final class OrderDtos {
 
         public static Detail of(Summary s, String packageId, String campaignId, String conversationId, List<String> deliverables, int deliveryDays, Payment payment,
                 Instant acceptBy, Instant dueAt, Instant reviewBy, int revisionCount, int maxRevisions, Brief brief, List<DeliveryDto> deliveries, List<EventView> events,
-                DisputeView dispute, ReviewDto review, List<String> allowedActions, Instant serverTime, TaxParties taxParties, List<AddonDto> addons, String usageRights) {
+                DisputeView dispute, ReviewDto review, List<String> allowedActions, Instant serverTime, TaxParties taxParties, List<AddonDto> addons, String usageRights,
+                Object brandReview, BrandRating brandRating) {
             return new Detail(s.id(), s.status(), s.closeReason(), s.kind(), s.title(), s.platform(), s.counterparty(), s.brand(), s.creator(), s.money(), s.nextDeadline(),
                     s.late(), s.needsAction(), s.createdAt(), s.updatedAt(), packageId, campaignId, conversationId, deliverables, deliveryDays, payment, acceptBy, dueAt,
-                    reviewBy, revisionCount, maxRevisions, brief, deliveries, events, dispute, review, allowedActions, serverTime, taxParties, null, BrandRating.NONE, addons,
+                    reviewBy, revisionCount, maxRevisions, brief, deliveries, events, dispute, review, allowedActions, serverTime, taxParties, brandReview, brandRating, addons,
                     usageRights, List.of(), null, null);
         }
     }
