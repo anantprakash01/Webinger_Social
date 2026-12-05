@@ -35,8 +35,11 @@ public class EmailDelivery {
     private final AppProperties app;
     private final TransactionTemplate tx;
     private final Clock clock;
+    private final com.webinger.collab.common.monitoring.BusinessMetrics metrics;
 
-    public EmailDelivery(OutboxMessageRepository outbox, JavaMailSender mail, MailSettings settings, AppProperties app, TransactionTemplate tx, Clock clock) {
+    public EmailDelivery(OutboxMessageRepository outbox, JavaMailSender mail, MailSettings settings, AppProperties app, TransactionTemplate tx, Clock clock,
+            com.webinger.collab.common.monitoring.BusinessMetrics metrics) {
+        this.metrics = metrics;
         this.outbox = outbox;
         this.mail = mail;
         this.settings = settings;
@@ -63,6 +66,7 @@ public class EmailDelivery {
         int sent = 0, failed = 0, skipped = 0, expired = 0;
         for (Long id : ids == null ? List.<Long>of() : ids) {
             String outcome = tx.execute(s -> deliverOne(id));
+            if (outcome != null && !"GONE".equals(outcome)) metrics.email(outcome.toLowerCase(Locale.ROOT));
             switch (outcome == null ? "" : outcome) {
                 case "SENT" -> sent++;
                 case "FAILED", "RETRY" -> failed++;
@@ -71,6 +75,7 @@ public class EmailDelivery {
                 default -> {}
             }
         }
+        metrics.setOutboxPending(outbox.countByStatusAndChannel("PENDING", "EMAIL"));
         if (sent + failed + skipped + expired > 0) log.info("Email delivery: {} sent, {} failed, {} skipped, {} expired", sent, failed, skipped, expired);
         return new Result(sent, failed, skipped, expired);
     }

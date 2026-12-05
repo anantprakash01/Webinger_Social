@@ -15,7 +15,10 @@ public class PayoutJobs {
     private static final Logger log = LoggerFactory.getLogger(PayoutJobs.class);
     private final PayoutService payouts;
 
-    public PayoutJobs(PayoutService payouts) {
+    private final com.webinger.collab.common.monitoring.BusinessMetrics metrics;
+
+    public PayoutJobs(PayoutService payouts, com.webinger.collab.common.monitoring.BusinessMetrics metrics) {
+        this.metrics = metrics;
         this.payouts = payouts;
     }
 
@@ -23,5 +26,6 @@ public class PayoutJobs {
     public void run() {
         int made = payouts.runWeekly();
         if (made > 0) log.info("Weekly payouts sent: {}", made);
+        metrics.jobRan("payouts");
     }
 }

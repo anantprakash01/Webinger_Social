@@ -1,0 +1,25 @@
+# Local Prometheus for the API (docker compose up -d prometheus grafana alertmanager).
+# Scrapes the backend running on the host (h2 profile) every 15 s and evaluates the alert rules in alerts.yml.
+global:
+  scrape_interval: 15s
+  evaluation_interval: 30s
+
+rule_files:
+  - /etc/prometheus/alerts.yml
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ["alertmanager:9093"]
+
+scrape_configs:
+  - job_name: collab-api
+    metrics_path: /api/v1/actuator/prometheus
+    # Dev only: the h2 profile's default METRICS_PASSWORD. Use a secret file in every other environment.
+    basic_auth:
+      username: prometheus
+      password: dev-metrics-password
+    static_configs:
+      - targets: ["host.docker.internal:8080"]
+        labels:
+          env: local

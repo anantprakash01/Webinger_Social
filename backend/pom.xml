@@ -57,6 +57,17 @@
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-actuator</artifactId>
 		</dependency>
+		<!-- Monitoring: metrics in Prometheus format at /actuator/prometheus (scraped by Prometheus, shown in Grafana). -->
+		<dependency>
+			<groupId>io.micrometer</groupId>
+			<artifactId>micrometer-registry-prometheus</artifactId>
+		</dependency>
+		<!-- Error tracking: does nothing until SENTRY_DSN is set. -->
+		<dependency>
+			<groupId>io.sentry</groupId>
+			<artifactId>sentry-spring-boot-4</artifactId>
+			<version>8.25.0</version>
+		</dependency>
 		<!-- Email delivery over SMTP (Amazon SES, SendGrid, … in production; Mailpit locally). -->
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
@@ -123,6 +134,14 @@
 			<plugin>
 				<groupId>org.springframework.boot</groupId>
 				<artifactId>spring-boot-maven-plugin</artifactId>
+				<executions>
+					<!-- Version and build time for /actuator/info, so it is clear which build is running. -->
+					<execution>
+						<goals>
+							<goal>build-info</goal>
+						</goals>
+					</execution>
+				</executions>
 			</plugin>
 			<plugin>
 				<groupId>org.apache.maven.plugins</groupId>

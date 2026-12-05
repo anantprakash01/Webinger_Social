@@ -64,7 +64,11 @@ public class PaymentService {
     private final RazorpayProperties razorpay;
     private final Clock clock;
 
-    public PaymentService(PaymentSessionRepository sessions, SavedPaymentMethodRepository methods, RazorpayProperties razorpay, Clock clock) {
+    private final com.webinger.collab.common.monitoring.BusinessMetrics metrics;
+
+    public PaymentService(PaymentSessionRepository sessions, SavedPaymentMethodRepository methods, RazorpayProperties razorpay, Clock clock,
+            com.webinger.collab.common.monitoring.BusinessMetrics metrics) {
+        this.metrics = metrics;
         this.sessions = sessions;
         this.methods = methods;
         this.razorpay = razorpay;
@@ -167,7 +171,7 @@ public class PaymentService {
             case "UPI" -> {
                 String vpa = (saved != null && saved.getVpa() != null ? saved.getVpa() : in.vpa() == null ? "" : in.vpa()).trim().toLowerCase(Locale.ROOT);
                 if (!VPA.matcher(vpa).matches()) throw FieldCheck.invalid("vpa", "Enter a UPI ID like name@okhdfcbank.");
-                if (vpa.equals("failure@razorpay")) throw new ApiException(HttpStatus.PAYMENT_REQUIRED, "The payment was declined in the UPI app. Try again or use another method.", "PAYMENT_FAILED");
+                if (vpa.equals("failure@razorpay")) throw declined(new ApiException(HttpStatus.PAYMENT_REQUIRED, "The payment was declined in the UPI app. Try again or use another method.", "PAYMENT_FAILED"));
                 String v = vpa;
                 if (Boolean.TRUE.equals(in.saveVpa()) && saved == null && methods.findByUserIdOrderByCreatedAtDescIdDesc(me.userId()).stream().noneMatch(m -> v.equals(m.getVpa()))) {
                     saveMethod(me.userId(), "UPI", null, null, null, vpa);
@@ -185,7 +189,7 @@ public class PaymentService {
                 if (!expiryOk) errors.add(new FieldErrorDto("card.expiry", "Enter a future expiry date as MM / YY."));
                 if (card.cvc() == null || !card.cvc().trim().matches("^\\d{3,4}$")) errors.add(new FieldErrorDto("card.cvc", "Enter the 3 or 4 digits on the back."));
                 if (!errors.isEmpty()) throw new ApiException(HttpStatus.UNPROCESSABLE_CONTENT, "Check the card details.", "VALIDATION_FAILED", errors);
-                if (number.equals(DECLINE_TEST_CARD)) throw new ApiException(HttpStatus.PAYMENT_REQUIRED, "Your card was declined by the bank. Try another card or UPI.", "PAYMENT_FAILED");
+                if (number.equals(DECLINE_TEST_CARD)) throw declined(new ApiException(HttpStatus.PAYMENT_REQUIRED, "Your card was declined by the bank. Try another card or UPI.", "PAYMENT_FAILED"));
                 String network = cardNetwork(number);
                 String last4 = number.substring(12);
                 String expiry = m.group(1) + "/" + m.group(2);
@@ -269,8 +273,10 @@ public class PaymentService {
         boolean genuine = s.getRazorpayPaymentId() != null && s.getRazorpayPaymentId().equals(proof.razorpayPaymentId())
                 && MessageDigest.isEqual(sign(s.getRazorpayOrderId(), proof.razorpayPaymentId()).getBytes(StandardCharsets.UTF_8),
                         proof.razorpaySignature().getBytes(StandardCharsets.UTF_8));
+        if (!genuine) metrics.paymentFailed("SIGNATURE");
         if (!genuine) throw new ApiException(HttpStatus.PAYMENT_REQUIRED, "We could not verify the payment. You have not been charged; please try again.", "PAYMENT_FAILED");
         if (s.getAmountCents() != totalCents) {
+            metrics.paymentFailed("AMOUNT_MISMATCH");
             throw new ApiException(HttpStatus.CONFLICT,
                     "The price changed after you started paying. Your payment will be released; please review the new total and pay again.", "AMOUNT_MISMATCH");
         }
@@ -289,6 +295,11 @@ public class PaymentService {
     @Transactional
     public void markUsed(Verified v, String ref) {
         sessions.findById(v.sessionId()).orElseThrow().setUsedByRef(ref);
+    }
+
+    private ApiException declined(ApiException e) {
+        metrics.paymentFailed("DECLINED");
+        return e;
     }
 
     private static boolean blank(String s) {

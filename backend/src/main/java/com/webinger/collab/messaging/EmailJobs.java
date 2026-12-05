@@ -12,12 +12,16 @@ import org.springframework.stereotype.Component;
 public class EmailJobs {
     private final EmailDelivery delivery;
 
-    public EmailJobs(EmailDelivery delivery) {
+    private final com.webinger.collab.common.monitoring.BusinessMetrics metrics;
+
+    public EmailJobs(EmailDelivery delivery, com.webinger.collab.common.monitoring.BusinessMetrics metrics) {
+        this.metrics = metrics;
         this.delivery = delivery;
     }
 
     @Scheduled(fixedDelayString = "${app.mail.poll:PT10S}", initialDelayString = "PT15S")
     public void run() {
         delivery.deliverDue();
+        metrics.jobRan("email-delivery");
     }
 }

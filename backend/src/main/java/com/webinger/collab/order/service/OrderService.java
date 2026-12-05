@@ -113,6 +113,7 @@ public class OrderService {
     private final TransactionTemplate tx;
     private final DisputeViews disputeViews;
     private final com.webinger.collab.promo.service.PromoService promos;
+    private final com.webinger.collab.common.monitoring.BusinessMetrics metrics;
     private final Clock clock;
 
     public OrderService(OrderRepository orders, OrderBriefRepository briefs, OrderEventRepository events, DeliveryRepository deliveries, DisputeRepository disputes,
@@ -123,7 +124,8 @@ public class OrderService {
             com.webinger.collab.order.repository.OrderShipmentRepository shipments, com.webinger.collab.order.repository.OrderExtensionRepository extensions,
             com.webinger.collab.notification.service.NotificationService notifications,
             @org.springframework.context.annotation.Lazy com.webinger.collab.campaign.service.CampaignLookup campaigns, DisputeViews disputeViews,
-            @org.springframework.context.annotation.Lazy com.webinger.collab.promo.service.PromoService promos) {
+            @org.springframework.context.annotation.Lazy com.webinger.collab.promo.service.PromoService promos, com.webinger.collab.common.monitoring.BusinessMetrics metrics) {
+        this.metrics = metrics;
         this.promos = promos;
         this.disputeViews = disputeViews;
         this.brandReviews = brandReviews;
@@ -326,6 +328,7 @@ public class OrderService {
         o.setRazorpayPaymentId(razorpayPaymentId);
         orders.save(o);
         events.save(new OrderEvent(o.getId(), "CREATE", null, Status.PENDING_ACCEPTANCE.name(), state.brandUserId(), null, now));
+        metrics.orderEvent("CREATE");
         publish(o, "CREATE", state.brandUserId(), null);
         OrderBrief b = new OrderBrief();
         b.setOrderId(o.getId());
@@ -384,9 +387,12 @@ public class OrderService {
     /** Runs one machine transition and stores everything it produced: state, event, ledger, payment action, dispute. */
     Order applyTransition(Order o, Event e, Actor actor, Instant now) {
         Result r = OrderStateMachine.transition(o.state(), e, actor, now);
+        long refundedBefore = o.getPaymentRefundedCents();
         o.apply(r.order(), now);
         orders.saveAndFlush(o); // the @Version check happens here: approve and auto-approve cannot both win
         events.save(new OrderEvent(o.getId(), r.type().name(), r.from().name(), r.to().name(), actor.userId(), r.note(), now));
+        metrics.orderEvent(r.type().name());
+        metrics.refunded(o.getPaymentRefundedCents() - refundedBefore);
         publish(o, r.type().name(), actor.userId(), r.note());
         User actingUser = actor.userId() == null ? null : users.get(actor.userId());
         // Dated at the transition (the same as now for live orders; back-dated for demo history).

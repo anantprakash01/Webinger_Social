@@ -19,6 +19,11 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
 @RestControllerAdvice
 public class GlobalExceptionHandler {
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+    private final com.webinger.collab.common.monitoring.BusinessMetrics metrics;
+
+    public GlobalExceptionHandler(com.webinger.collab.common.monitoring.BusinessMetrics metrics) {
+        this.metrics = metrics;
+    }
 
     public static ResponseEntity<ProblemBody> problem(HttpStatus status, String detail, String code, List<FieldErrorDto> errors) {
         return ResponseEntity.status(status).contentType(MediaType.APPLICATION_PROBLEM_JSON).body(ProblemBody.of(status, detail, code, errors));
@@ -81,8 +86,16 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(Exception.class)
-    ResponseEntity<ProblemBody> unexpected(Exception e) {
+    public ResponseEntity<ProblemBody> unexpected(Exception e) {
+        // The log line carries the request id (MDC), as does the X-Request-Id response header.
         log.error("Unhandled error", e);
+        metrics.unhandledError();
+        // Error tracking: a no-op until SENTRY_DSN is set.
+        String requestId = org.slf4j.MDC.get(com.webinger.collab.common.monitoring.RequestIdFilter.MDC_REQUEST_ID);
+        io.sentry.Sentry.withScope(scope -> {
+            if (requestId != null) scope.setTag("request_id", requestId);
+            io.sentry.Sentry.captureException(e);
+        });
         return problem(HttpStatus.INTERNAL_SERVER_ERROR, "Something went wrong on our side.", null, null);
     }
 }

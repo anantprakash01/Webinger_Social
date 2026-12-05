@@ -36,7 +36,10 @@ public class RateLimitFilter extends OncePerRequestFilter {
     private final SlidingWindowLimiter users;
     private final SlidingWindowLimiter anonymous;
 
-    public RateLimitFilter(RateLimitProperties props, ProblemAuthenticationEntryPoint problems, Clock clock) {
+    private final com.webinger.collab.common.monitoring.BusinessMetrics metrics;
+
+    public RateLimitFilter(RateLimitProperties props, ProblemAuthenticationEntryPoint problems, Clock clock, com.webinger.collab.common.monitoring.BusinessMetrics metrics) {
+        this.metrics = metrics;
         this.props = props;
         this.problems = problems;
         this.clock = clock;
@@ -73,20 +76,22 @@ public class RateLimitFilter extends OncePerRequestFilter {
             long wait = logins.tryAcquire("login:" + ip, now);
             if (wait > 0) {
                 long minutes = (wait + 59) / 60;
-                reject(res, wait, "Too many sign-in attempts. Try again in " + minutes + " minute" + (minutes == 1 ? "" : "s") + ".");
+                reject(res, wait, "signin", "Too many sign-in attempts. Try again in " + minutes + " minute" + (minutes == 1 ? "" : "s") + ".");
                 return;
             }
         }
         Authentication a = SecurityContextHolder.getContext().getAuthentication();
-        long wait = a != null && a.getPrincipal() instanceof AuthUser me ? users.tryAcquire("user:" + me.userId(), now) : anonymous.tryAcquire("ip:" + ip, now);
+        boolean signedIn = a != null && a.getPrincipal() instanceof AuthUser;
+        long wait = signedIn ? users.tryAcquire("user:" + ((AuthUser) a.getPrincipal()).userId(), now) : anonymous.tryAcquire("ip:" + ip, now);
         if (wait > 0) {
-            reject(res, wait, "Too many requests. Slow down and try again in " + wait + " second" + (wait == 1 ? "" : "s") + ".");
+            reject(res, wait, signedIn ? "user" : "anonymous", "Too many requests. Slow down and try again in " + wait + " second" + (wait == 1 ? "" : "s") + ".");
             return;
         }
         chain.doFilter(req, res);
     }
 
-    private void reject(HttpServletResponse res, long waitSeconds, String detail) throws IOException {
+    private void reject(HttpServletResponse res, long waitSeconds, String kind, String detail) throws IOException {
+        metrics.rateLimited(kind);
         res.setHeader("Retry-After", String.valueOf(waitSeconds));
         problems.write(res, HttpStatus.TOO_MANY_REQUESTS, detail, "RATE_LIMITED");
     }

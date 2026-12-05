@@ -13,7 +13,10 @@ public class PlanJobs {
     private static final Logger log = LoggerFactory.getLogger(PlanJobs.class);
     private final PlanService plans;
 
-    public PlanJobs(PlanService plans) {
+    private final com.webinger.collab.common.monitoring.BusinessMetrics metrics;
+
+    public PlanJobs(PlanService plans, com.webinger.collab.common.monitoring.BusinessMetrics metrics) {
+        this.metrics = metrics;
         this.plans = plans;
     }
 
@@ -21,5 +24,6 @@ public class PlanJobs {
     public void run() {
         int changed = plans.runRenewals();
         if (changed > 0) log.info("Plan periods renewed or ended: {}", changed);
+        metrics.jobRan("plan-renewals");
     }
 }

@@ -19,7 +19,10 @@ public class OrderJobs {
     private static final Logger log = LoggerFactory.getLogger(OrderJobs.class);
     private final OrderService orders;
 
-    public OrderJobs(OrderService orders) {
+    private final com.webinger.collab.common.monitoring.BusinessMetrics metrics;
+
+    public OrderJobs(OrderService orders, com.webinger.collab.common.monitoring.BusinessMetrics metrics) {
+        this.metrics = metrics;
         this.orders = orders;
     }
 
@@ -27,5 +30,6 @@ public class OrderJobs {
     public void run() {
         OrderService.JobCounts c = orders.runDueJobs();
         if (c.expired() + c.autoApproved() > 0) log.info("Order jobs: {} expired, {} auto-approved", c.expired(), c.autoApproved());
+        metrics.jobRan("order-deadlines");
     }
 }

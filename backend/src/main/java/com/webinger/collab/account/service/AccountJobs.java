@@ -13,7 +13,10 @@ public class AccountJobs {
     private static final Logger log = LoggerFactory.getLogger(AccountJobs.class);
     private final AccountService accounts;
 
-    public AccountJobs(AccountService accounts) {
+    private final com.webinger.collab.common.monitoring.BusinessMetrics metrics;
+
+    public AccountJobs(AccountService accounts, com.webinger.collab.common.monitoring.BusinessMetrics metrics) {
+        this.metrics = metrics;
         this.accounts = accounts;
     }
 
@@ -21,5 +24,6 @@ public class AccountJobs {
     public void run() {
         int n = accounts.runDeletions();
         if (n > 0) log.info("Accounts erased after their grace period: {}", n);
+        metrics.jobRan("account-deletions");
     }
 }

@@ -23,5 +23,6 @@ One repository, two apps (decided 22 Nov 2026):
 ## Commands
 
 - Backend: `cd backend && ./mvnw test` · run `./mvnw spring-boot:run -Dspring-boot.run.profiles=h2` (in-memory DB + demo accounts) or with MySQL via `docker compose up -d`.
+- Monitoring: `/actuator/health` (public; details for admins), `/actuator/info` (build), `/actuator/prometheus` (Basic auth `prometheus` / `METRICS_PASSWORD`, or an admin). Locally: `docker compose up -d prometheus alertmanager grafana` with the backend on the host (h2 profile) → Prometheus http://localhost:9090, alerts http://localhost:9093, Grafana http://localhost:3000 (admin / admin). JSON logs: `LOGGING_STRUCTURED_FORMAT_CONSOLE=ecs`. Errors to Sentry: set `SENTRY_DSN`. Every response has `X-Request-Id`; the same id is on every log line of that request.
 - Email: off by default. To see real emails locally: `docker compose up -d mailpit`, then run the backend with `MAIL_ENABLED=true` (add `MAIL_SKIP_RESERVED_DOMAINS=false` to include the demo accounts) and open http://localhost:8025. Production sets `MAIL_HOST/PORT/USERNAME/PASSWORD`, `MAIL_SMTP_AUTH=true`, `MAIL_STARTTLS=true` and `MAIL_FROM` (Amazon SES or SendGrid SMTP).
 - Frontend: see `frontend/CLAUDE.md` (`npm test`, `npm run build`, `npm run check:contract`, …).

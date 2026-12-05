@@ -189,6 +189,12 @@ public class FinanceService {
         return new Reconciliation(now, mismatches.isEmpty(), checks, mismatches);
     }
 
+    /** The 7 checks over everything, for the monitoring job (no admin needed: it reports a count, never data). */
+    @Transactional(readOnly = true)
+    public Reconciliation reconcileNow() {
+        return reconcile(ledger.allEntries(), orders.paymentFacts(), payouts.allPayouts(), clock.instant());
+    }
+
     // ---------- Overview ----------
 
     /** GET /admin/finance?days= (1–365, default 30). */

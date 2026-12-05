@@ -87,8 +87,11 @@ class EmailDeliveryApiTest extends ApiTest {
     void clearSmtp() {
         smtp.sent.clear();
         smtp.failFor.clear();
-        // Seeded demo messages are history; start every test from an empty queue.
-        delivery.deliverDue();
+        // Seeded demo messages are history; start every test from an empty queue (they go out in batches of 50).
+        for (int i = 0; i < 20; i++) {
+            var r = delivery.deliverDue();
+            if (r.sent() + r.failed() + r.skipped() + r.expired() == 0) break;
+        }
         smtp.sent.clear();
     }
 
@@ -149,8 +152,11 @@ class EmailDeliveryApiTest extends ApiTest {
     @Test
     void reservedTestDomainsAreNeverSent() throws Exception {
         assertThat(register("someone@brand.test").status()).isEqualTo(201);
+        long pending = outbox.countByStatusAndChannel("PENDING", "EMAIL");
+        OutboxMessage queued = lastTo("someone@brand.test");
         var r = delivery.deliverDue();
-        assertThat(r.skipped()).isEqualTo(1);
+        assertThat(r.skipped()).as("%s, pending before %d, row %s %s %s now %s", r, pending, queued.getStatus(), queued.getCreatedAt(), queued.getNextAttemptAt(),
+                appClock.instant()).isEqualTo(1);
         assertThat(smtp.sent).isEmpty();
         assertThat(lastTo("someone@brand.test").getStatus()).isEqualTo("SKIPPED");
         assertThat(EmailDelivery.reservedDomain("a@example.com")).isTrue();
