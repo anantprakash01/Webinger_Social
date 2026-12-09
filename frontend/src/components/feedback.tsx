@@ -4,6 +4,7 @@
  */
 import { useCallback, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { useHydrated } from '@/lib/hydration';
 import { LuCircleAlert, LuCircleCheck, LuX } from 'react-icons/lu';
 import { Button, Drawer, FormError, TextArea } from './ui';
 
@@ -35,7 +36,10 @@ const subscribe = (l: () => void) => {
 };
 
 export function Toaster() {
+  const hydrated = useHydrated();
   const items = useSyncExternalStore(subscribe, () => toasts, () => toasts);
+  // Portals need document.body, which only exists in the browser; toasts only ever appear after an action.
+  if (!hydrated) return null;
   return createPortal(
     <div className="toaster" aria-live="polite" aria-atomic="false">
       {items.map((t) => (

@@ -7,12 +7,19 @@ export const creatorKeys = {
   profile: (username: string) => ['creators', 'profile', username.toLowerCase()] as const,
 };
 
-/** Public creator profile (FR-15). */
-export const useCreatorProfile = (username: string) =>
-  useQuery({
+/**
+ * Public creator profile (FR-15). Fetches only once the session check is done, so a signed-in owner or admin gets
+ * their preview of an unapproved profile and a brand sees its existing inquiry. A server-rendered profile is on
+ * screen meanwhile, from the data the server sent.
+ */
+export function useCreatorProfile(username: string) {
+  const { ready } = useAuth();
+  return useQuery({
     queryKey: creatorKeys.profile(username),
     queryFn: () => api.creators.profile(username),
+    enabled: ready,
   });
+}
 
 /**
  * What a visitor can do with a package or a custom offer on a profile.

@@ -4,7 +4,7 @@
 import { InviteToCampaign, SaveToList } from '@/features/retention/components/BrandTools';
 import { MessageCreator } from '@/features/chat/components/MessageCreator';
 import { useDocumentTitle } from '@/lib/documentTitle';
-import { formatWhen } from '@/lib/dates';
+import { When } from '@/components/When';
 import { useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { StickyBar } from '@/components/StickyBar';
@@ -19,8 +19,10 @@ import { formatCompact, LANGUAGE_LABEL, NICHE_LABEL, PLATFORM_LABEL } from '@/li
 import { formatMoney } from '@/lib/money';
 import { ApiError, type CreatorProfile, type Package, type PortfolioItem, type Review } from '@/types';
 import { useCreatorProfile, usePurchaseActions } from '../hooks';
+import { profileTitle } from '../seo';
 
-const monthYear = (iso: string) => new Date(iso).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+// UTC, so the server-rendered month never differs from the browser's (time zones).
+const monthYear = (iso: string) => new Date(iso).toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 const REVIEWS_SHOWN = 5;
 
 export function CreatorProfilePage() {
@@ -54,7 +56,7 @@ export function CreatorProfilePage() {
 }
 
 function Profile({ p }: { p: CreatorProfile }) {
-  useDocumentTitle(`${p.displayName} (@${p.username})`);
+  useDocumentTitle(profileTitle(p));
   const actions = usePurchaseActions(p.username, p.availability);
   const { user } = useAuth();
   // FR-85: any signed-in brand or other creator can report a profile.
@@ -368,7 +370,7 @@ function Reviews({ reviews, avg, count }: { reviews: Review[]; avg: number | nul
               <div className="row" style={{ flexWrap: 'wrap' }}>
                 <Stars value={r.rating} />
                 <strong className="small">{r.brandName}</strong>
-                <span className="list__meta">{formatWhen(r.createdAt)}</span>
+                <span className="list__meta"><When iso={r.createdAt} /></span>
               </div>
               {r.comment && <p className="review__text">{r.comment}</p>}
               {r.creatorReply && (

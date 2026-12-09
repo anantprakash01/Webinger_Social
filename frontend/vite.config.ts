@@ -1,14 +1,24 @@
 import { fileURLToPath, URL } from 'node:url';
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
+import { reactRouter } from '@react-router/dev/vite';
 import { VitePWA } from 'vite-plugin-pwa';
+
+// Vitest renders components directly (no server rendering), so it uses the plain React plugin.
+const vitest = !!process.env.VITEST;
 
 export default defineConfig({
   plugins: [
-    react(),
+    vitest ? react() : reactRouter(),
     VitePWA({
-      injectRegister: 'script-defer',
+      // Registered from src/root.tsx; there is no index.html to inject a script into.
+      injectRegister: false,
       registerType: 'autoUpdate',
+      workbox: {
+        // Pages are rendered by the server, so there is no app-shell index.html to fall back to.
+        navigateFallback: null,
+        globPatterns: ['**/*.{js,css,svg,png,webp,woff2}'],
+      },
       includeAssets: ['icon.svg'],
       manifest: {
         name: 'Webinger Collab — Creator Marketplace',

@@ -9,6 +9,7 @@
  * Hindi copy was written for the prototype — have a native speaker review it before launch.
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useHydrated } from './hydration';
 import { HI } from './i18n.hi';
 
 export type Lang = 'en' | 'hi';
@@ -43,7 +44,9 @@ interface I18n {
 const Ctx = createContext<I18n>({ lang: 'en', setLang: () => {}, t: (k, v) => translate('en', k, v) });
 
 export function I18nProvider({ children }: { children: ReactNode }) {
-  const [lang, setLangState] = useState<Lang>(readLang);
+  const [stored, setLangState] = useState<Lang>(readLang);
+  // Server-rendered pages are in English; switch to the saved language once hydration is done.
+  const lang = useHydrated() ? stored : 'en';
   useEffect(() => {
     document.documentElement.lang = lang;
   }, [lang]);
