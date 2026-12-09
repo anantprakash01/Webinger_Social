@@ -15,6 +15,9 @@ alerting:
 scrape_configs:
   - job_name: collab-api
     metrics_path: /api/v1/actuator/prometheus
+    # Prometheus 3.1's default Accept header repeats "escaping=" on the text/plain 1.0.0 entry, which Spring refuses
+    # to parse (406). Asking only for these two formats keeps the header valid; the backend serves both.
+    scrape_protocols: [OpenMetricsText1.0.0, PrometheusText0.0.4]
     # Dev only: the h2 profile's default METRICS_PASSWORD. Use a secret file in every other environment.
     basic_auth:
       username: prometheus
