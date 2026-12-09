@@ -44,4 +44,18 @@ public class OutboxMessage {
 
     @Column(name = "sent_at")
     private Instant sentAt;
+
+    /** PENDING, SENT, FAILED, SKIPPED or EXPIRED (V13). */
+    @Column(nullable = false)
+    private String status = "PENDING";
+
+    @Column(nullable = false)
+    private int attempts;
+
+    @Column(name = "last_error")
+    private String lastError;
+
+    /** When the sender may try (again); null means now. */
+    @Column(name = "next_attempt_at")
+    private Instant nextAttemptAt;
 }

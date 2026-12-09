@@ -52,6 +52,7 @@ public class JwtAuthFilter extends OncePerRequestFilter {
             try {
                 AuthUser me = resolve(header.substring(7).trim());
                 SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(me, null, List.of(new SimpleGrantedAuthority("ROLE_" + me.role().name()))));
+                org.slf4j.MDC.put(com.webinger.collab.common.monitoring.RequestIdFilter.MDC_USER_ID, me.publicId());
                 // FR-82: impersonation is read-only. Signing out is the one write it may do.
                 if (me.impersonated() && !"GET".equals(req.getMethod()) && !req.getRequestURI().endsWith("/auth/logout")) {
                     problems.write(res, org.springframework.http.HttpStatus.FORBIDDEN, "This is a read-only view. Stop viewing as this user to make changes.", "READ_ONLY_IMPERSONATION");

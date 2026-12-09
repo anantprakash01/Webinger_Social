@@ -1,0 +1,90 @@
+# Alert rules for the Webinger Collab API. Prometheus evaluates them; Alertmanager sends the notifications.
+groups:
+  - name: collab-api
+    rules:
+      - alert: ApiDown
+        expr: up{job="collab-api"} == 0
+        for: 2m
+        labels: { severity: critical }
+        annotations:
+          summary: The API is not answering
+          description: Prometheus could not scrape {{ $labels.instance }} for 2 minutes.
+
+      - alert: HighErrorRate
+        # More than 1% of requests answered with a 5xx over 5 minutes (and real traffic: at least 1 request a second).
+        expr: |
+          sum(rate(http_server_requests_seconds_count{status=~"5.."}[5m]))
+            / sum(rate(http_server_requests_seconds_count[5m])) > 0.01
+          and sum(rate(http_server_requests_seconds_count[5m])) > 1
+        for: 5m
+        labels: { severity: critical }
+        annotations:
+          summary: More than 1% of requests are failing
+          description: "{{ $value | humanizePercentage }} of requests returned a 5xx in the last 5 minutes. Check Sentry and the logs (search by X-Request-Id)."
+
+      - alert: UnexpectedErrors
+        expr: increase(collab_errors_unhandled_total[10m]) > 5
+        labels: { severity: warning }
+        annotations:
+          summary: Unexpected server errors
+          description: "{{ $value }} unhandled exceptions in 10 minutes."
+
+      - alert: SlowCheckout
+        # p95 of placing an order above 2 s (CLAUDE.md §5: API p95 < 300 ms; checkout includes the payment check).
+        expr: histogram_quantile(0.95, sum by (le) (rate(http_server_requests_seconds_bucket{method="POST", uri="/orders"}[10m]))) > 2
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: Checkout is slow
+          description: "95% of orders take up to {{ $value | humanizeDuration }} to place."
+
+      - alert: SlowSearch
+        # CLAUDE.md §5: search p95 under 500 ms.
+        expr: histogram_quantile(0.95, sum by (le) (rate(http_server_requests_seconds_bucket{method="GET", uri="/creators"}[10m]))) > 0.5
+        for: 15m
+        labels: { severity: warning }
+        annotations:
+          summary: Creator search is slower than 500 ms (p95)
+          description: "p95 is {{ $value | humanizeDuration }}."
+
+      - alert: LedgerMismatch
+        # The launch gate is zero ledger mismatches. Details: Admin → Finance → Reconciliation.
+        expr: collab_reconciliation_mismatches > 0
+        for: 10m
+        labels: { severity: critical }
+        annotations:
+          summary: The ledger disagrees with payment, payout or invoice records
+          description: "{{ $value }} reconciliation mismatches. See Admin → Finance and the error logs of FinanceJobs."
+
+      - alert: PaymentFailuresSpike
+        expr: sum(increase(collab_payments_failed_total{reason=~"SIGNATURE|AMOUNT_MISMATCH"}[15m])) > 10
+        labels: { severity: warning }
+        annotations:
+          summary: Many payments could not be verified
+          description: "{{ $value }} payments failed the signature or amount check in 15 minutes: a Razorpay problem or abuse."
+
+      - alert: EmailsFailing
+        expr: sum(increase(collab_emails_total{outcome="failed"}[30m])) > 5 or collab_outbox_pending_emails > 200
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: Emails are not going out
+          description: Emails are failing for good or piling up in the outbox. Check the SMTP settings (MAIL_*) and the provider's status.
+
+      - alert: JobStalled
+        # Each scheduled job reports when it last finished; a stuck or dead job stops the money flows.
+        expr: |
+          (time() - collab_job_last_success_seconds{job=~"order-deadlines|email-delivery"} > 600)
+          or (time() - collab_job_last_success_seconds{job=~"payouts|plan-renewals|reconciliation"} > 1800)
+          or (time() - collab_job_last_success_seconds{job="account-deletions"} > 10800)
+        labels: { severity: critical }
+        annotations:
+          summary: "Scheduled job {{ $labels.job }} has stopped"
+          description: "It last finished {{ $value | humanizeDuration }} ago."
+
+      - alert: RateLimitingSpike
+        expr: sum(increase(collab_rate_limited_total{kind="signin"}[15m])) > 50
+        labels: { severity: warning }
+        annotations:
+          summary: Many sign-in attempts are being refused
+          description: Possibly someone guessing passwords. Check the logs for the IP addresses.

@@ -1,0 +1,10 @@
+# Where alerts go. Locally they only show at http://localhost:9093. For real notifications, add a receiver, e.g.:
+#   email:  email_configs: [{ to: ops@your-domain, from: alerts@your-domain, smarthost: email-smtp.ap-south-1.amazonaws.com:587, auth_username: …, auth_password_file: … }]
+#   Slack:  slack_configs: [{ api_url_file: /etc/alertmanager/slack-webhook, channel: '#alerts' }]
+route:
+  receiver: log-only
+  group_by: [alertname]
+  group_wait: 30s
+  repeat_interval: 4h
+receivers:
+  - name: log-only

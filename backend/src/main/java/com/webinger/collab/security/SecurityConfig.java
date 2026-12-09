@@ -19,7 +19,8 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 public class SecurityConfig {
 
     @Bean
-    SecurityFilterChain api(HttpSecurity http, JwtAuthFilter jwtFilter, RateLimitFilter rateLimit, ProblemAuthenticationEntryPoint problems) throws Exception {
+    SecurityFilterChain api(HttpSecurity http, JwtAuthFilter jwtFilter, RateLimitFilter rateLimit, ProblemAuthenticationEntryPoint problems,
+            com.webinger.collab.common.monitoring.MetricsAccess metricsAccess) throws Exception {
         http.csrf(c -> c.disable())
                 .cors(c -> {})
                 .httpBasic(b -> b.disable())
@@ -41,7 +42,9 @@ public class SecurityConfig {
                         // Stand-ins for S3: the upload URL is signed, uploaded files are public (like CloudFront).
                         .requestMatchers(HttpMethod.PUT, "/files/uploads/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/files/**").permitAll()
-                        .requestMatchers("/actuator/health", "/actuator/info").permitAll()
+                        // Health (incl. the liveness/readiness probes) and build info are public; metrics are for Prometheus or admins.
+                        .requestMatchers("/actuator/health", "/actuator/health/**", "/actuator/info").permitAll()
+                        .requestMatchers("/actuator/prometheus").access(metricsAccess)
                         .requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**").permitAll()
                         .requestMatchers("/error").permitAll()
                         .anyRequest().authenticated())
