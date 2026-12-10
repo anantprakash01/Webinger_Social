@@ -26,6 +26,10 @@ export function PublicLayout() {
           <NavLink to="/search" className="public-nav__link">
             <LuSearch aria-hidden /> <span className="public-nav__text">{t('Search')}</span>
           </NavLink>
+          {/* Wider screens only: on phones the header is full; the footer links to it. */}
+          <NavLink to="/pricing" className="public-nav__link public-nav__pricing">
+            {t('Pricing')}
+          </NavLink>
           {user ? (
             <Link to={homePath(user)} className="btn btn--primary btn--sm">
               {t('My workspace')}
@@ -67,6 +71,7 @@ export function PublicLayout() {
             <h2>{t('For brands')}</h2>
             <ul>
               <li><Link to="/search">{t('Find creators')}</Link></li>
+              <li><Link to="/pricing">{t('Pricing')}</Link></li>
               <li><Link to="/signup?role=brand">{t('Create a brand account')}</Link></li>
             </ul>
           </div>
@@ -74,6 +79,7 @@ export function PublicLayout() {
             <h2>{t('For creators')}</h2>
             <ul>
               <li><Link to="/signup?role=creator">{t('Join as a creator')}</Link></li>
+              <li><Link to="/pricing#creators">{t('Fees for creators')}</Link></li>
               <li><Link to="/login">{t('Log in')}</Link></li>
             </ul>
           </div>

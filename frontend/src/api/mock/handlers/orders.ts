@@ -482,7 +482,8 @@ function act(type: 'ACCEPT' | 'DECLINE' | 'CANCEL' | 'APPROVE' | 'REQUEST_REVISI
       // v3.1: the brand's reason and the creator's 48-hour window to respond.
       const d = getDb().disputes.find((x) => x.orderId === order.id)!;
       d.reasonCode = reasonCode ?? 'OTHER';
-      d.respondBy = new Date(now().getTime() + DISPUTE_RESPONSE_HOURS * 3_600_000).toISOString();
+      // Counted from when the dispute was opened, not a second clock reading (which could be 1 ms later).
+      d.respondBy = new Date(new Date(d.createdAt).getTime() + DISPUTE_RESPONSE_HOURS * 3_600_000).toISOString();
       d.evidence = [];
     }
     return ok(toDetail(next, user));

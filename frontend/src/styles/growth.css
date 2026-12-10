@@ -41,6 +41,20 @@
 .plan-card__price strong { font-size: var(--fs-2xl); font-weight: 800; color: var(--ink); }
 .plan-card__fee { margin: 0; font-size: var(--fs-sm); }
 .plan-card__fee strong { color: var(--brand-red-ink); font-size: var(--fs-md); }
+
+/* Public pricing page (/pricing) */
+.pricing { display: grid; gap: var(--s-6); }
+.pricing__head { display: grid; gap: var(--s-2); max-width: 760px; }
+.pricing__lead { margin: 0; font-size: var(--fs-md); color: var(--ink-2); }
+.pricing__section { display: grid; gap: var(--s-3); }
+.pricing__section .faq { margin-top: 0; }
+/* No padded card around this FAQ, so keep the disclosure arrow inside the page gutter. */
+.pricing .faq__item summary { list-style-position: inside; }
+.pricing__list { list-style: none; margin: 0 0 var(--s-3); padding: 0; display: grid; gap: var(--s-2); }
+.pricing__list li { display: flex; gap: var(--s-2); align-items: flex-start; }
+.pricing__list svg { flex-shrink: 0; margin-top: 3px; color: var(--ok); }
+.public-nav__pricing { white-space: nowrap; }
+@media (max-width: 720px) { .public-nav__pricing { display: none; } }
 .plan-card__features { list-style: none; margin: 0 0 var(--s-2); padding: 0; display: grid; gap: 6px; font-size: var(--fs-sm); flex: 1; }
 .plan-card__features li { display: flex; gap: 6px; align-items: flex-start; }
 .plan-card__features svg { flex: none; margin-top: 3px; color: var(--ok); }

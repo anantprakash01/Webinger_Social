@@ -8,6 +8,7 @@ vi.mock('@/api/client', async (importOriginal) => ({ ...(await importOriginal<ty
 
 const landing = await import('./landing');
 const legal = await import('./legal');
+const pricing = await import('./pricing');
 
 type Tag = Record<string, unknown>;
 type Wrapped<T> = { type: 'DataWithResponseInit'; data: T; init?: { headers?: Record<string, string> } };
@@ -91,5 +92,40 @@ describe('legal pages', () => {
 
   it('may be cached for a day, since the text is static', () => {
     expect((legal.headers as () => Record<string, string>)()['Cache-Control']).toContain('s-maxage=86400');
+  });
+});
+
+describe('pricing page', () => {
+  type PricingData = { dehydrated: { queries: Array<{ queryKey: unknown[]; state: { data: unknown } }> } | null; origin: string | null; description: string | null };
+  const fees = {
+    plan: 'FREE',
+    brandFeeBps: 1000,
+    creatorFeeBps: 1500,
+    plans: [
+      { plan: 'FREE', name: 'Free', tagline: '', monthlyCents: 0, yearlyCents: 0, gstBps: 1800, brandFeeBps: 1000, creatorFeeBps: 1500, inquiryLimit: 5, features: [] },
+      { plan: 'PRO', name: 'Pro', tagline: '', monthlyCents: 499900, yearlyCents: 4999000, gstBps: 1800, brandFeeBps: 500, creatorFeeBps: 1500, inquiryLimit: 50, features: [] },
+    ],
+  };
+  const run = async () => unwrap<PricingData>(await pricing.loader({ params: {}, request: new Request('http://localhost:5181/pricing'), context: {} } as never));
+
+  it('fetches the live plans and fees and builds the description from them', async () => {
+    fetchMock.mockResolvedValue(new Response(JSON.stringify(fees), { status: 200 }));
+    const r = await run();
+    expect(fetchMock.mock.calls[0][0]).toBe('http://localhost:8080/api/v1/fees');
+    // Same key as the page's usePlanOffers(), so the browser does not fetch again.
+    expect(r.data.dehydrated?.queries[0].queryKey).toEqual(['fees', 'current']);
+    expect(r.data.description).toBe('Free to join. Brands pay a 10% service fee per order, 5% on Pro (₹4,999/month). Creators join free and pay a 15% commission. Payment waits in escrow until the work is approved.');
+    const tags = pricing.meta({ data: r.data } as never) as Tag[];
+    expect(tags[0]).toEqual({ title: 'Pricing · Webinger Collab' });
+    expect(find(tags, 'name', 'description')?.content).toBe(r.data.description);
+    expect(find(tags, 'rel', 'canonical')?.href).toBe('http://localhost:5181/pricing');
+  });
+
+  it('falls back to a general description when the API is down', async () => {
+    fetchMock.mockRejectedValue(new TypeError('fetch failed'));
+    const r = await run();
+    expect(r.data.dehydrated).toBeNull();
+    const tags = pricing.meta({ data: r.data } as never) as Tag[];
+    expect(find(tags, 'name', 'description')?.content).toMatch(/^Free to join for brands and creators/);
   });
 });
