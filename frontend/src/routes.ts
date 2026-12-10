@@ -9,6 +9,12 @@
 import { index, layout, route, type RouteConfig } from '@react-router/dev/routes';
 
 export default [
-  layout('routes/public-layout.tsx', [index('routes/landing.tsx'), route('u/:username', 'routes/creator-profile.tsx')]),
+  layout('routes/public-layout.tsx', [
+    index('routes/landing.tsx'),
+    route('u/:username', 'routes/creator-profile.tsx'),
+    route('terms', 'routes/legal.tsx', { id: 'routes/terms' }),
+    route('privacy', 'routes/legal.tsx', { id: 'routes/privacy' }),
+    route('refunds', 'routes/legal.tsx', { id: 'routes/refunds' }),
+  ]),
   route('*', 'routes/app.tsx'),
 ] satisfies RouteConfig;
