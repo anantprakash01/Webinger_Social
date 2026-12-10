@@ -6,6 +6,8 @@
  * - PUBLIC_SITE_URL: the site's public address for canonical links and link previews, e.g.
  *   https://collab.webinger.in (default: the address of the incoming request).
  */
+import { dehydrate, QueryClient, type DehydratedState } from '@tanstack/react-query';
+
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? '/api/v1';
 
 const env = (name: string): string | undefined => (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env[name];
@@ -36,3 +38,40 @@ export function absoluteUrl(origin: string, pathOrUrl: string | null | undefined
 
 /** Anonymous public HTML may be cached by the CDN for a few minutes. */
 export const PUBLIC_PAGE_CACHE = 'public, max-age=60, s-maxage=300, stale-while-revalidate=600';
+
+/** "?sort=relevance&size=24" from an API query, leaving out empty values exactly as the API client does. */
+export function apiQueryString(query: object): string {
+  const sp = new URLSearchParams();
+  for (const [k, v] of Object.entries(query)) if (v !== undefined && v !== null && v !== '') sp.set(k, String(v));
+  const s = sp.toString();
+  return s ? `?${s}` : '';
+}
+
+export interface Prefetched {
+  /** Hand to <HydrationBoundary>; null when nothing could be fetched. */
+  dehydrated: DehydratedState | null;
+  /** Each response body in order, or null where the API failed or was too slow. */
+  results: unknown[];
+}
+
+/**
+ * Fetches public API resources for a server-rendered page and puts each in the query cache under the key the page
+ * itself uses, so the browser doesn't fetch them again. A failure only leaves that resource for the browser.
+ */
+export async function prefetchPublic(request: Request, queries: Array<{ queryKey: readonly unknown[]; path: string }>): Promise<Prefetched> {
+  const cache = new QueryClient();
+  const results = await Promise.all(
+    queries.map(async ({ queryKey, path }) => {
+      try {
+        const res = await fetchPublicApi(path, request);
+        if (!res.ok) return null;
+        const body: unknown = await res.json();
+        cache.setQueryData(queryKey, body);
+        return body;
+      } catch {
+        return null;
+      }
+    }),
+  );
+  return { dehydrated: results.some((r) => r !== null) ? dehydrate(cache) : null, results };
+}

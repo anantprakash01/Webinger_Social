@@ -41,6 +41,7 @@ export const HI: Record<string, string> = {
   'Hire creators': 'क्रिएटर हायर करें',
   Pricing: 'कीमतें',
   'Fees for creators': 'क्रिएटर्स के लिए फ़ीस',
+  'Browse by category': 'श्रेणी के अनुसार देखें',
   'Join as creator': 'क्रिएटर के रूप में जुड़ें',
   Join: 'जुड़ें',
   'Book social media creators with prices up front and payment held in escrow.': 'सोशल मीडिया क्रिएटर बुक करें — कीमतें पहले से तय, भुगतान एस्क्रो में सुरक्षित।',

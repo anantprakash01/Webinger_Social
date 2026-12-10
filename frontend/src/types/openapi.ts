@@ -2080,6 +2080,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/creators/categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Creator counts per platform, niche and city (v3.5, SEO)
+         * @description Every combination of platform, niche and city (null = any; at least one set) that has at least one
+         *     approved creator, with how many. A creator counts for a platform exactly when `GET /creators?platform=`
+         *     would show them. Used by the server-rendered category pages and the sitemap. Public.
+         */
+        get: operations["creatorCategories"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/creators/sitemap": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Live profiles for the sitemap (v3.5, SEO)
+         * @description Every approved creator of an active account, with when the profile last changed. Public.
+         */
+        get: operations["creatorSitemap"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/creators/{username}": {
         parameters: {
             query?: never;
@@ -2257,6 +2299,18 @@ export interface components {
             verified: boolean;
             /** @description Vacation mode is on: not taking new orders (v2.5). */
             away: boolean;
+        };
+        CreatorCategory: {
+            platform: components["schemas"]["Platform"] | null;
+            niche: components["schemas"]["Niche"] | null;
+            /** @example Mumbai */
+            city: string | null;
+            creators: number;
+        };
+        SitemapCreator: {
+            username: string;
+            /** Format: date-time */
+            updatedAt: string;
         };
         SearchSuggestion: {
             /** @enum {string} */
@@ -7299,6 +7353,50 @@ export interface operations {
                 content: {
                     "application/json": {
                         suggestions: components["schemas"]["SearchSuggestion"][];
+                    };
+                };
+            };
+        };
+    };
+    creatorCategories: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Combinations with their creator counts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        categories: components["schemas"]["CreatorCategory"][];
+                    };
+                };
+            };
+        };
+    };
+    creatorSitemap: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Live profiles, by username. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        creators: components["schemas"]["SitemapCreator"][];
                     };
                 };
             };

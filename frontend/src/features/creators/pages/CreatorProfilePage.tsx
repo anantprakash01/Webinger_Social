@@ -1,6 +1,7 @@
 /**
  * /u/:username — public creator profile (FR-15). Works logged out; buying asks to log in as a brand.
  */
+import { categoryPath } from '@/lib/categories';
 import { InviteToCampaign, SaveToList } from '@/features/retention/components/BrandTools';
 import { MessageCreator } from '@/features/chat/components/MessageCreator';
 import { useDocumentTitle } from '@/lib/documentTitle';
@@ -118,7 +119,7 @@ function Profile({ p }: { p: CreatorProfile }) {
             </div>
             <div className="row" style={{ flexWrap: 'wrap', marginTop: 8 }}>
               {p.niches.map((n) => (
-                <Link key={n} to={`/search?niche=${n.toLowerCase()}`} className="tag">
+                <Link key={n} to={categoryPath({ platform: null, niche: n, city: null })} className="tag">
                   {NICHE_LABEL[n]}
                 </Link>
               ))}

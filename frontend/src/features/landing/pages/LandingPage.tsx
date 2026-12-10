@@ -1,6 +1,7 @@
 /**
  * `/` — hero with search, platform shortcuts, featured creators, how it works for both sides, join CTA.
  */
+import { categoryPath } from '@/lib/categories';
 import { useT } from '@/lib/i18n';
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -62,7 +63,7 @@ export function LandingPage() {
           </form>
           <div className="hero__tags" aria-label={t('Popular niches')}>
             {POPULAR_NICHES.map((n) => (
-              <Link key={n} to={`/search?niche=${n.toLowerCase()}`} className="tag">
+              <Link key={n} to={categoryPath({ platform: null, niche: n, city: null })} className="tag">
                 {t(NICHES.find((x) => x.value === n)?.label ?? n)}
               </Link>
             ))}
@@ -77,7 +78,7 @@ export function LandingPage() {
         </h2>
         <div className="platform-tiles">
           {PLATFORMS.map((p) => (
-            <Link key={p.value} to={`/search?platform=${p.value.toLowerCase()}`} className="platform-tile">
+            <Link key={p.value} to={categoryPath({ platform: p.value, niche: null, city: null })} className="platform-tile">
               <PlatformIcon platform={p.value} size={26} />
               <span className="platform-tile__name">{p.label}</span>
               <span className="small muted">{t(PLATFORM_BLURB[p.value])}</span>

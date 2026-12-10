@@ -13,9 +13,15 @@ export default [
     index('routes/landing.tsx'),
     route('u/:username', 'routes/creator-profile.tsx'),
     route('pricing', 'routes/pricing.tsx'),
+    route('search', 'routes/search.tsx'),
+    route('influencers', 'routes/categories-hub.tsx'),
+    route('influencers/*', 'routes/category.tsx'),
     route('terms', 'routes/legal.tsx', { id: 'routes/terms' }),
     route('privacy', 'routes/legal.tsx', { id: 'routes/privacy' }),
     route('refunds', 'routes/legal.tsx', { id: 'routes/refunds' }),
   ]),
+  // Files for search engines, built on the server.
+  route('sitemap.xml', 'routes/sitemap.ts'),
+  route('robots.txt', 'routes/robots.ts'),
   route('*', 'routes/app.tsx'),
 ] satisfies RouteConfig;

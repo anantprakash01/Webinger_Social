@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Creator Marketplace API
-  version: 3.4.0
+  version: 3.5.0
   description: |
     **Contract v2.0 — India market (INR, Razorpay), 22 Nov 2026.** v1.0 was frozen at the end of Phase 0; v1.1 added fields (UX pass); v2.0 replaces Stripe with Razorpay and adds payment sessions, saved payment methods, payout accounts and withdrawals. The Spring Boot API (Phase 1) implements
     exactly this contract. Changes after the freeze need a reviewed PR that bumps the version (minor for
@@ -1751,6 +1751,45 @@ paths:
                 properties:
                   suggestions: { type: array, maxItems: 8, items: { $ref: '#/components/schemas/SearchSuggestion' } }
 
+  /creators/categories:
+    get:
+      tags: [Creators]
+      summary: Creator counts per platform, niche and city (v3.5, SEO)
+      description: |
+        Every combination of platform, niche and city (null = any; at least one set) that has at least one
+        approved creator, with how many. A creator counts for a platform exactly when `GET /creators?platform=`
+        would show them. Used by the server-rendered category pages and the sitemap. Public.
+      operationId: creatorCategories
+      security: []
+      responses:
+        '200':
+          description: Combinations with their creator counts.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [categories]
+                properties:
+                  categories: { type: array, items: { $ref: '#/components/schemas/CreatorCategory' } }
+
+  /creators/sitemap:
+    get:
+      tags: [Creators]
+      summary: Live profiles for the sitemap (v3.5, SEO)
+      description: Every approved creator of an active account, with when the profile last changed. Public.
+      operationId: creatorSitemap
+      security: []
+      responses:
+        '200':
+          description: Live profiles, by username.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [creators]
+                properties:
+                  creators: { type: array, items: { $ref: '#/components/schemas/SitemapCreator' } }
+
   /creators/{username}:
     get:
       tags: [Creators]
@@ -2006,6 +2045,20 @@ components:
         away: { type: boolean, description: 'Vacation mode is on: not taking new orders (v2.5).' }
 
     # ---------- Phase D: retention and trust (v2.5) ----------
+    CreatorCategory:
+      type: object
+      required: [platform, niche, city, creators]
+      properties:
+        platform: { oneOf: [{ $ref: '#/components/schemas/Platform' }, { type: 'null' }] }
+        niche: { oneOf: [{ $ref: '#/components/schemas/Niche' }, { type: 'null' }] }
+        city: { type: [string, 'null'], example: Mumbai }
+        creators: { type: integer, minimum: 1 }
+    SitemapCreator:
+      type: object
+      required: [username, updatedAt]
+      properties:
+        username: { type: string }
+        updatedAt: { type: string, format: date-time }
     SearchSuggestion:
       type: object
       required: [kind, label, value, detail]
