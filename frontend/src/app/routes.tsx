@@ -27,6 +27,9 @@ const TermsPage = area(legal, 'TermsPage');
 const PrivacyPage = area(legal, 'PrivacyPage');
 const RefundsPage = area(legal, 'RefundsPage');
 const PricingPage = area(() => import('@/features/plans/pages/PricingPage'), 'PricingPage');
+const categories = () => import('@/features/categories/pages/CategoryPage');
+const CategoriesHubPage = area(categories, 'CategoriesHubPage');
+const CategoryFromUrl = area(categories, 'CategoryFromUrl');
 
 const BrandDashboard = area(() => import('@/features/brands/pages/BrandDashboardPage'), 'BrandDashboardPage');
 const OrdersListPage = area(() => import('@/features/orders/pages/OrdersListPage'), 'OrdersListPage');
@@ -80,6 +83,8 @@ export function AppRoutes() {
         <Route path="privacy" element={<PrivacyPage />} />
         <Route path="refunds" element={<RefundsPage />} />
         <Route path="pricing" element={<PricingPage />} />
+        <Route path="influencers" element={<CategoriesHubPage />} />
+        <Route path="influencers/*" element={<CategoryFromUrl />} />
       </Route>
 
       {/* Auth */}

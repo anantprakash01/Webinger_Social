@@ -29,7 +29,9 @@ public final class Catalog {
     public static final Set<String> INDUSTRIES = Set.of("BEAUTY", "FASHION", "FOOD", "HEALTH", "HOME", "TECH", "TRAVEL", "FINANCE", "EDUCATION", "PETS", "AGENCY", "OTHER");
 
     /** Usernames that would clash with routes or confuse people. */
-    public static final Set<String> RESERVED_USERNAMES = Set.of("me", "admin", "api", "u", "search", "login", "signup", "support", "help", "brand", "creator", "checkout", "settings", "webinger", "collab");
+    public static final Set<String> RESERVED_USERNAMES = Set.of("me", "admin", "api", "u", "search", "login", "signup", "support", "help", "brand", "creator", "checkout", "settings", "webinger", "collab",
+            // Routes next to /creators/{username} and public pages.
+            "suggestions", "categories", "sitemap", "influencers", "pricing");
 
     public record Location(String country, String label, List<String> cities) {}
 

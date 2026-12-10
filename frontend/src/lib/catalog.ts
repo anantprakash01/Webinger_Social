@@ -133,4 +133,5 @@ export const INDUSTRIES = [
 export const INDUSTRY_LABEL: Record<string, string> = Object.fromEntries(INDUSTRIES.map((i) => [i.value, i.label]));
 
 /** Usernames that would clash with routes or confuse people. */
-export const RESERVED_USERNAMES = ['me', 'admin', 'api', 'u', 'search', 'login', 'signup', 'support', 'help', 'brand', 'creator', 'checkout', 'settings', 'webinger', 'collab'];
+// Same list as the backend (Catalog.RESERVED_USERNAMES): app routes, and routes next to /creators/{username}.
+export const RESERVED_USERNAMES = ['me', 'admin', 'api', 'u', 'search', 'login', 'signup', 'support', 'help', 'brand', 'creator', 'checkout', 'settings', 'webinger', 'collab', 'suggestions', 'categories', 'sitemap', 'influencers', 'pricing'];

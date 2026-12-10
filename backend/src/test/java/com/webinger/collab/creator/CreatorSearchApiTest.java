@@ -54,6 +54,44 @@ class CreatorSearchApiTest extends ApiTest {
         return reach == null ? 0 : num(reach.get("followers"));
     }
 
+    // ---------- Directory for search engines: category pages and the sitemap ----------
+
+    @Test
+    void categoryCountsMatchWhatSearchShowsForTheSameFilters() throws Exception {
+        Res r = call("GET", "/creators/categories", null);
+        assertThat(r.status()).as(r.body()).isEqualTo(200);
+        List<Map<String, Object>> cats = JsonPath.read(r.body(), "$.categories");
+        assertThat(cats).isNotEmpty();
+        Set<String> seen = new java.util.HashSet<>();
+        for (Map<String, Object> c : cats) {
+            assertThat(c.get("platform") != null || c.get("niche") != null || c.get("city") != null).as("no empty combination").isTrue();
+            assertThat(num(c.get("creators"))).isPositive();
+            assertThat(seen.add(c.get("platform") + "|" + c.get("niche") + "|" + c.get("city"))).as("listed once: " + c).isTrue();
+            StringBuilder q = new StringBuilder("size=1");
+            if (c.get("platform") != null) q.append("&platform=").append(c.get("platform"));
+            if (c.get("niche") != null) q.append("&niche=").append(c.get("niche"));
+            if (c.get("city") != null) q.append("&city=").append(java.net.URLEncoder.encode((String) c.get("city"), java.nio.charset.StandardCharsets.UTF_8));
+            assertThat(num(call("GET", "/creators?" + q, null).get("$.totalElements"))).as(q.toString()).isEqualTo(num(c.get("creators")));
+        }
+        // Leo (Mumbai, tech and lifestyle, Instagram among his platforms) is in each of his combinations.
+        assertThat(cats).anySatisfy(c -> assertThat(c).containsEntry("platform", "INSTAGRAM").containsEntry("niche", "TECH").containsEntry("city", "Mumbai"));
+    }
+
+    @Test
+    void theSitemapListsEveryLiveProfileAndNothingElse() throws Exception {
+        Res r = call("GET", "/creators/sitemap", null);
+        assertThat(r.status()).as(r.body()).isEqualTo(200);
+        List<String> names = JsonPath.read(r.body(), "$.creators[*].username");
+        assertThat(names).hasSize(APPROVED).containsExactlyInAnyOrderElementsOf(usernames(all(""))).doesNotContainAnyElementsOf(NOT_LIVE);
+        assertThat((List<?>) JsonPath.read(r.body(), "$.creators[*].updatedAt")).hasSize(APPROVED).doesNotContainNull();
+
+        // A suspended creator drops out, as from search.
+        var leo = users.findByEmail("creator@demo.test").orElseThrow();
+        leo.setStatus(UserStatus.SUSPENDED);
+        users.saveAndFlush(leo);
+        assertThat((List<String>) JsonPath.read(call("GET", "/creators/sitemap", null).body(), "$.creators[*].username")).hasSize(APPROVED - 1).doesNotContain("leomakes");
+    }
+
     // ---------- Search ----------
 
     @Test

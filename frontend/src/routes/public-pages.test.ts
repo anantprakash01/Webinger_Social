@@ -9,6 +9,9 @@ vi.mock('@/api/client', async (importOriginal) => ({ ...(await importOriginal<ty
 const landing = await import('./landing');
 const legal = await import('./legal');
 const pricing = await import('./pricing');
+const search = await import('./search');
+const category = await import('./category');
+const hub = await import('./categories-hub');
 
 type Tag = Record<string, unknown>;
 type Wrapped<T> = { type: 'DataWithResponseInit'; data: T; init?: { headers?: Record<string, string> } };
@@ -127,5 +130,92 @@ describe('pricing page', () => {
     expect(r.data.dehydrated).toBeNull();
     const tags = pricing.meta({ data: r.data } as never) as Tag[];
     expect(find(tags, 'name', 'description')?.content).toMatch(/^Free to join for brands and creators/);
+  });
+});
+
+describe('search page', () => {
+  type SearchData = { dehydrated: { queries: Array<{ queryKey: unknown[] }> } | null; origin: string | null; filtered: boolean };
+  const run = async (url: string) => unwrap<SearchData>(await search.loader({ params: {}, request: new Request(url), context: {} } as never));
+
+  it('fetches the first page for the filters in the address, with the query the page itself sends', async () => {
+    fetchMock.mockResolvedValue(new Response(JSON.stringify(page), { status: 200 }));
+    const r = await run('http://localhost:5181/search?platform=youtube&niche=tech&page=2&junk=1');
+    expect(fetchMock.mock.calls[0][0]).toBe('http://localhost:8080/api/v1/creators?platform=YOUTUBE&niche=TECH&sort=relevance&page=1&size=24');
+    expect(r.data.dehydrated?.queries[0].queryKey).toEqual([
+      'creators',
+      'search',
+      expect.objectContaining({ platform: 'YOUTUBE', niche: 'TECH', page: 1, size: 24, sort: 'relevance' }),
+    ]);
+  });
+
+  it('lets search engines index plain /search only', async () => {
+    fetchMock.mockImplementation(async () => new Response(JSON.stringify(page), { status: 200 }));
+    const plain = search.meta({ data: (await run('http://localhost:5181/search')).data } as never) as Tag[];
+    expect(find(plain, 'rel', 'canonical')?.href).toBe('http://localhost:5181/search');
+    expect(find(plain, 'name', 'robots')).toBeUndefined();
+    const filtered = search.meta({ data: (await run('http://localhost:5181/search?q=mumbai')).data } as never) as Tag[];
+    expect(find(filtered, 'name', 'robots')?.content).toBe('noindex, follow');
+    expect(find(filtered, 'rel', 'canonical')).toBeUndefined();
+  });
+});
+
+describe('category pages', () => {
+  type CategoryData = { dehydrated: { queries: Array<{ queryKey: unknown[] }> } | null; origin: string | null; notFound: boolean; total: number | null };
+  const run = async (path: string) => {
+    const splat = path.replace(/^\/influencers\/?/, '');
+    const out = await category.loader({ params: { '*': splat }, request: new Request(`http://localhost:5181${path}`), context: {} } as never);
+    return { ...unwrap<CategoryData>(out), init: (out as { init?: { status?: number } }).init };
+  };
+  const counts = { categories: [{ platform: 'INSTAGRAM', niche: 'FASHION', city: null, creators: 7 }] };
+  const respond = (total: number) =>
+    fetchMock.mockImplementation(async (url: string) =>
+      new Response(JSON.stringify(url.includes('/creators/categories') ? counts : { ...page, totalElements: total }), { status: 200 }),
+    );
+
+  it('fetches the creators with the search page’s own query, and the counts for related links', async () => {
+    respond(7);
+    const r = await run('/influencers/instagram/fashion/mumbai');
+    const urls = fetchMock.mock.calls.map((c) => c[0] as string).sort();
+    expect(urls).toEqual([
+      'http://localhost:8080/api/v1/creators/categories',
+      'http://localhost:8080/api/v1/creators?platform=INSTAGRAM&niche=FASHION&country=IN&city=Mumbai&sort=relevance&page=0&size=24',
+    ]);
+    expect(r.data.total).toBe(7);
+    expect(r.data.dehydrated?.queries.map((q) => q.queryKey[1])).toEqual(['search', 'categories']);
+  });
+
+  it('answers 404 for names it does not know and redirects other spellings to the one address', async () => {
+    const missing = await run('/influencers/atlantis');
+    expect(missing.init?.status).toBe(404);
+    expect(missing.data.notFound).toBe(true);
+    await expect(run('/influencers/Instagram/FASHION/')).rejects.toSatisfy((r: Response) => r.status === 301 && r.headers.get('Location') === '/influencers/instagram/fashion');
+  });
+
+  it('gives a title, description, canonical link and breadcrumbs, and keeps thin pages out of search engines', async () => {
+    respond(7);
+    const ok = category.meta({ data: (await run('/influencers/instagram/fashion')).data, params: { '*': 'instagram/fashion' } } as never) as Tag[];
+    expect(ok[0]).toEqual({ title: 'Instagram fashion influencers · Webinger Collab' });
+    expect(find(ok, 'name', 'description')?.content).toMatch(/^7 vetted instagram fashion influencers with prices up front/);
+    expect(find(ok, 'rel', 'canonical')?.href).toBe('http://localhost:5181/influencers/instagram/fashion');
+    expect(find(ok, 'name', 'robots')).toBeUndefined();
+    const ld = ok.find((t) => 'script:ld+json' in t)?.['script:ld+json'] as { itemListElement: Array<{ name: string; item: string }> };
+    expect(ld.itemListElement.map((i) => i.name)).toEqual(['Home', 'Influencers', 'Instagram influencers', 'Instagram fashion influencers']);
+
+    respond(2);
+    const thin = category.meta({ data: (await run('/influencers/instagram/fashion')).data, params: { '*': 'instagram/fashion' } } as never) as Tag[];
+    expect(find(thin, 'name', 'robots')?.content).toBe('noindex, follow');
+  });
+});
+
+describe('category hub', () => {
+  it('fetches the counts and links itself as /influencers', async () => {
+    fetchMock.mockResolvedValue(new Response(JSON.stringify({ categories: [] }), { status: 200 }));
+    const r = unwrap<{ origin: string; dehydrated: { queries: Array<{ queryKey: unknown[] }> } }>(
+      await hub.loader({ params: {}, request: new Request('http://localhost:5181/influencers'), context: {} } as never),
+    );
+    expect(fetchMock.mock.calls[0][0]).toBe('http://localhost:8080/api/v1/creators/categories');
+    expect(r.data.dehydrated.queries[0].queryKey).toEqual(['creators', 'categories']);
+    const tags = hub.meta({ data: r.data } as never) as Tag[];
+    expect(find(tags, 'rel', 'canonical')?.href).toBe('http://localhost:5181/influencers');
   });
 });

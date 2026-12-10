@@ -1,9 +1,13 @@
 /**
- * Every path not listed in src/routes.ts: sign-in, workspaces, checkout, and the public pages not yet moved to
- * the server. The server sends only the loading screen; the browser renders the declarative route table in
- * app/routes.tsx, exactly as the app did before framework mode.
+ * Every path not listed in src/routes.ts: sign-in pages, workspaces and checkout. The server sends only the loading
+ * screen; the browser renders the declarative route table in app/routes.tsx, exactly as before framework mode.
  */
 import { Gate } from '@/app/App';
+import type { MetaFunction } from 'react-router';
+import { DEFAULT_TITLE } from '@/lib/documentTitle';
+
+/** Sign-in pages, workspaces and unknown addresses are never meant for search engines. */
+export const meta: MetaFunction = () => [{ title: DEFAULT_TITLE }, { name: 'robots', content: 'noindex' }];
 
 export async function clientLoader() {
   return null;

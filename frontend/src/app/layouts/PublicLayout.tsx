@@ -71,6 +71,7 @@ export function PublicLayout() {
             <h2>{t('For brands')}</h2>
             <ul>
               <li><Link to="/search">{t('Find creators')}</Link></li>
+              <li><Link to="/influencers">{t('Browse by category')}</Link></li>
               <li><Link to="/pricing">{t('Pricing')}</Link></li>
               <li><Link to="/signup?role=brand">{t('Create a brand account')}</Link></li>
             </ul>

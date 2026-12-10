@@ -167,6 +167,64 @@ public class CreatorSearchService {
 
     private record Scored(Facts facts, int score) {}
 
+    // ---------- Directory for search engines (category pages and the sitemap) ----------
+
+    /** How many visible creators match a platform / niche / city combination (null = any). */
+    public record CategoryCount(String platform, String niche, String city, int creators) {}
+
+    /** One approved, visible profile for the sitemap. */
+    public record SitemapEntry(String username, Instant updatedAt) {}
+
+    private List<CreatorProfile> visibleCreators() {
+        return profiles.searchCandidates(null, null, null, null, null, null, null);
+    }
+
+    /**
+     * GET /creators/categories: creator counts for every combination of platform, niche and city that has at least
+     * one creator. A creator counts for a platform exactly when search would show them with that filter (an account
+     * or an active package there), so a category page and its search agree.
+     */
+    @Transactional(readOnly = true)
+    public List<CategoryCount> categories() {
+        List<CreatorProfile> all = visibleCreators();
+        Loaded loaded = load(all);
+        LocalDate today = today();
+        Map<List<String>, Integer> counts = new java.util.HashMap<>();
+        Map<String, String> cityNames = new java.util.HashMap<>();
+        List<String> platforms = Catalog.PLATFORMS.stream().sorted().toList();
+        for (CreatorProfile p : all) {
+            List<String> plats = new ArrayList<>(platforms.stream().filter(pl -> cardFor(p, pl, loaded, today).isPresent()).toList());
+            plats.add(null);
+            List<String> niches = new ArrayList<>(p.getNiches().stream().distinct().toList());
+            niches.add(null);
+            List<String> cities = new ArrayList<>();
+            if (p.getCity() != null && !p.getCity().isBlank()) {
+                String key = p.getCity().trim().toLowerCase(Locale.ROOT);
+                cityNames.putIfAbsent(key, p.getCity().trim());
+                cities.add(key);
+            }
+            cities.add(null);
+            for (String pl : plats)
+                for (String n : niches)
+                    for (String c : cities)
+                        if (pl != null || n != null || c != null) counts.merge(java.util.Arrays.asList(pl, n, c), 1, Integer::sum);
+        }
+        Comparator<String> nullsFirst = Comparator.nullsFirst(Comparator.naturalOrder());
+        return counts.entrySet().stream()
+                .map(e -> new CategoryCount(e.getKey().get(0), e.getKey().get(1), e.getKey().get(2) == null ? null : cityNames.get(e.getKey().get(2)), e.getValue()))
+                .sorted(Comparator.comparing(CategoryCount::platform, nullsFirst).thenComparing(CategoryCount::niche, nullsFirst).thenComparing(CategoryCount::city, nullsFirst))
+                .toList();
+    }
+
+    /** GET /creators/sitemap: every approved, visible profile with when it last changed. */
+    @Transactional(readOnly = true)
+    public List<SitemapEntry> sitemap() {
+        return visibleCreators().stream()
+                .map(p -> new SitemapEntry(p.getUsername(), p.getUpdatedAt() != null ? p.getUpdatedAt() : p.getCreatedAt()))
+                .sorted(Comparator.comparing(SitemapEntry::username))
+                .toList();
+    }
+
     @Transactional(readOnly = true)
     public CreatorSearchPageDto search(SearchQuery q) {
         List<String> words = q.q() == null ? List.of() : List.of(q.q().toLowerCase(Locale.ROOT).split("\\s+")).stream().filter(w -> !w.isEmpty()).toList();

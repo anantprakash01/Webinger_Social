@@ -19,6 +19,7 @@ import com.webinger.collab.creator.web.CreatorDtos.PortfolioItemDto;
 import com.webinger.collab.creator.web.CreatorDtos.SocialAccountDto;
 import com.webinger.collab.creator.web.CreatorDtos.SuggestionsDto;
 import com.webinger.collab.security.AuthUser;
+import java.util.List;
 import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -59,6 +60,22 @@ public class CreatorController {
     @GetMapping("/suggestions")
     public SuggestionsDto suggestions(@RequestParam(required = false) String q) {
         return new SuggestionsDto(search.suggest(q));
+    }
+
+    public record CategoriesDto(List<CreatorSearchService.CategoryCount> categories) {}
+
+    public record SitemapDto(List<CreatorSearchService.SitemapEntry> creators) {}
+
+    /** Public: creator counts per platform / niche / city, for category pages and the sitemap. */
+    @GetMapping("/categories")
+    public CategoriesDto categories() {
+        return new CategoriesDto(search.categories());
+    }
+
+    /** Public: approved profiles for the sitemap. */
+    @GetMapping("/sitemap")
+    public SitemapDto sitemap() {
+        return new SitemapDto(search.sitemap());
     }
 
     /** Public; a signed-in owner or admin may preview an unapproved profile. */

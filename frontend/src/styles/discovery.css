@@ -321,3 +321,15 @@ a.tag:hover { border-color: var(--ink); color: var(--ink); }
 @media (prefers-reduced-motion: reduce) {
   .hero__card { transition: none; }
 }
+
+/* ---------- Category pages (/influencers, SEO v3.5) ---------- */
+.category { display: grid; gap: var(--s-4); }
+.category__head { display: grid; gap: var(--s-2); max-width: 760px; }
+.category__lead { margin: 0; color: var(--ink-2); }
+.breadcrumb ol { display: flex; flex-wrap: wrap; gap: 4px; margin: 0; padding: 0; list-style: none; font-size: var(--fs-sm); color: var(--ink-3); }
+.breadcrumb li + li::before { content: '›'; margin-right: 4px; color: var(--ink-3); }
+.breadcrumb a { color: var(--ink-2); }
+.breadcrumb [aria-current='page'] { color: var(--ink); font-weight: 600; }
+.category__related { display: grid; gap: var(--s-4); grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); }
+.category-links__title { font-size: var(--fs-lg); margin: 0 0 var(--s-2); }
+.category-links ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }

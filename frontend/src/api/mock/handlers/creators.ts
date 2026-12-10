@@ -9,7 +9,7 @@ import { availabilityOf, isAway } from './retention';
 import { toAddon } from './orders';
 import { creatorSearchQuerySchema, type ValidSearchQuery } from '@/features/search/schemas';
 import { NICHE_LABEL } from '@/lib/catalog';
-import type { CreatorCard, CreatorProfile, CreatorSearchPage, Platform } from '@/types';
+import type { CreatorCard, CreatorCategory, CreatorProfile, CreatorSearchPage, Platform } from '@/types';
 import { getDb, now, type CreatorProfileRow, type UserRow } from '../db';
 import { fail, ok, parseBody, type Handler } from '../http';
 
@@ -218,3 +218,46 @@ export const getCreatorProfile: Handler = ({ params, user }) => {
   };
   return ok(body);
 };
+
+/* ---------- Directory for search engines (v3.5): category pages and the sitemap ---------- */
+
+const PLATFORM_LIST: Platform[] = ['INSTAGRAM', 'TIKTOK', 'YOUTUBE', 'UGC'];
+
+const visibleProfiles = () =>
+  getDb().creatorProfiles.filter((p): p is CreatorProfileRow & { username: string } => p.vettingStatus === 'APPROVED' && !!p.username && isActive(p.userId));
+
+/**
+ * GET /creators/categories: how many creators each platform / niche / city combination has (null = any). A creator
+ * counts for a platform exactly when the search would show them with that filter, as in the backend.
+ */
+export const creatorCategories: Handler = () => {
+  const counts = new Map<string, CreatorCategory>();
+  for (const p of visibleProfiles()) {
+    const platforms: Array<Platform | null> = [...PLATFORM_LIST.filter((pl) => cardFor(p, pl)), null];
+    const niches: Array<CreatorCategory['niche']> = [...new Set(p.niches), null];
+    const cities: Array<string | null> = p.city?.trim() ? [p.city.trim(), null] : [null];
+    for (const platform of platforms)
+      for (const niche of niches)
+        for (const city of cities) {
+          if (!platform && !niche && !city) continue;
+          const key = `${platform}|${niche}|${city?.toLowerCase()}`;
+          const row = counts.get(key) ?? { platform, niche, city, creators: 0 };
+          row.creators += 1;
+          counts.set(key, row);
+        }
+  }
+  const order = (v: string | null) => v ?? '';
+  const categories = [...counts.values()].sort(
+    (a, b) => order(a.platform).localeCompare(order(b.platform)) || order(a.niche).localeCompare(order(b.niche)) || order(a.city).localeCompare(order(b.city)),
+  );
+  return ok({ categories });
+};
+
+/** GET /creators/sitemap: every live profile with when it last changed. */
+export const creatorSitemap: Handler = () =>
+  ok({
+    creators: visibleProfiles()
+      // Mock rows keep no edit time; the approval (or creation) time stands in for it.
+      .map((p) => ({ username: p.username, updatedAt: p.approvedAt ?? p.createdAt }))
+      .sort((a, b) => a.username.localeCompare(b.username)),
+  });
