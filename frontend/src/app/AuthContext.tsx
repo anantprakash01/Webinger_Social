@@ -2,8 +2,9 @@
  * Auth state as React context (CLAUDE.md §2: context, as in Webinger, until state grows).
  * The API client owns the session; this context mirrors it for rendering.
  */
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { api, currentUser, onSessionEvent } from '@/api/client';
+import { useHydrated } from '@/lib/hydration';
 import type { Me } from '@/types';
 import { queryClient } from './queryClient';
 
@@ -19,18 +20,30 @@ const AuthContext = createContext<AuthValue | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<Me | null>(currentUser);
   const [ready, setReady] = useState(() => currentUser() !== null);
+  const lastUserId = useRef<string | null>(currentUser()?.id ?? null);
 
   useEffect(
     () =>
       onSessionEvent((e) => {
         if (e.type === 'signedOut') {
+          lastUserId.current = null;
           queryClient.clear();
           setUser(null);
-        } else {
-          // Cached data belongs to the previous user (e.g. after "View as"); never show it to the next one.
-          if (e.type === 'signedIn') queryClient.clear();
-          setUser(e.user);
+          return;
         }
+        if (e.type === 'signedIn') {
+          if (lastUserId.current && lastUserId.current !== e.user.id) {
+            // Cached data belongs to the previous user (e.g. after "View as"); never show it to the next one.
+            queryClient.clear();
+          } else {
+            // Signed out → signed in (a reload restoring the session, or logging in): the cache only holds public
+            // data, possibly already on screen (server-rendered pages). Clearing it would strand those queries;
+            // refetch them so signed-in details appear (an owner's preview, an existing inquiry, …).
+            void queryClient.invalidateQueries();
+          }
+        }
+        lastUserId.current = e.user.id;
+        setUser(e.user);
       }),
     [],
   );
@@ -47,7 +60,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, [ready]);
 
-  const value = useMemo<AuthValue>(() => ({ user, ready, logout: () => api.auth.logout() }), [user, ready]);
+  // Server-rendered pages are always rendered signed out; match that until hydration is done (mock mode keeps
+  // the session in sessionStorage, so the browser would otherwise start signed in and differ from the HTML).
+  const hydrated = useHydrated();
+  const shownUser = hydrated ? user : null;
+  const shownReady = hydrated && ready;
+  const value = useMemo<AuthValue>(() => ({ user: shownUser, ready: shownReady, logout: () => api.auth.logout() }), [shownUser, shownReady]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 

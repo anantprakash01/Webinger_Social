@@ -4,7 +4,9 @@
  */
 import { useEffect } from 'react';
 
-const PRODUCT = 'Webinger Collab';
+export const PRODUCT = 'Webinger Collab';
+export const SITE_DESCRIPTION =
+  'Find, book and pay Instagram, TikTok, YouTube and UGC creators. Payment is held in escrow until you approve the work.';
 export const DEFAULT_TITLE = `${PRODUCT} — Creator Marketplace`;
 
 export function useDocumentTitle(title: string | null | undefined) {

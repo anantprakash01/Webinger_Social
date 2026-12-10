@@ -80,6 +80,16 @@ public class GlobalExceptionHandler {
         return problem(HttpStatus.METHOD_NOT_ALLOWED, e.getMethod() + " is not supported here.", null, null);
     }
 
+    /**
+     * The client's Accept header names nothing we can produce, or cannot be parsed (Prometheus 3.1 repeats a media-type
+     * parameter). That is the caller's problem, not an outage: 406 with no body, since no body format was acceptable.
+     */
+    @ExceptionHandler(org.springframework.web.HttpMediaTypeNotAcceptableException.class)
+    ResponseEntity<Void> notAcceptable(org.springframework.web.HttpMediaTypeNotAcceptableException e) {
+        log.debug("Not acceptable: {}", e.getMessage());
+        return ResponseEntity.status(HttpStatus.NOT_ACCEPTABLE).build();
+    }
+
     @ExceptionHandler(NoResourceFoundException.class)
     ResponseEntity<ProblemBody> notFound(NoResourceFoundException e) {
         return problem(HttpStatus.NOT_FOUND, "No endpoint " + e.getHttpMethod() + " /" + e.getResourcePath() + ".", null, null);

@@ -83,6 +83,23 @@ class MonitoringApiTest extends ApiTest {
     }
 
     @Test
+    void aBadAcceptHeaderIsA406NotAnUnexpectedError() throws Exception {
+        double before = count("collab.errors.unhandled");
+        String pass = basic("prometheus", "test-metrics-pass");
+        // The header Prometheus 3.1 really sends by default: "escaping" twice on one entry.
+        String broken = "application/openmetrics-text;version=1.0.0;escaping=allow-utf-8;q=0.6,"
+                + "text/plain;version=1.0.0;escaping=allow-utf-8;escaping=allow-utf-8;q=0.4,*/*;q=0.2";
+        var res = mvc.perform(get("/api/v1/actuator/prometheus").contextPath("/api/v1").header("Authorization", pass).header("Accept", broken)).andReturn().getResponse();
+        assertThat(res.getStatus()).isEqualTo(406);
+        assertThat(count("collab.errors.unhandled")).isEqualTo(before);
+        // What monitoring/prometheus.yml asks for with scrape_protocols: OpenMetrics 1.0.0, then the classic text format.
+        String configured = "application/openmetrics-text;version=1.0.0;escaping=allow-utf-8;q=0.5,text/plain;version=0.0.4;escaping=allow-utf-8;q=0.4,*/*;q=0.3";
+        var ok = mvc.perform(get("/api/v1/actuator/prometheus").contextPath("/api/v1").header("Authorization", pass).header("Accept", configured)).andReturn().getResponse();
+        assertThat(ok.getStatus()).isEqualTo(200);
+        assertThat(ok.getContentType()).startsWith("application/openmetrics-text");
+    }
+
+    @Test
     void businessEventsAreCounted() throws Exception {
         login("brand@demo.test", DEMO_PASSWORD);
         double declinedBefore = count("collab.payments.failed", "reason", "DECLINED");

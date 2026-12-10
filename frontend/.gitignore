@@ -38,3 +38,7 @@ dev-dist
 # Playwright
 test-results
 playwright-report
+
+# React Router framework mode: build output and generated route types
+build
+.react-router

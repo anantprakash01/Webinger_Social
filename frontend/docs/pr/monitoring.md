@@ -56,7 +56,8 @@
 - The plan-renewal and account-deletion jobs, like the others, report when they last ran.
 
 ## Checks
-- `./mvnw test`: **289 tests pass** (6 new in `MonitoringApiTest`):
+- `./mvnw test`: **290 tests pass** (7 new in `MonitoringApiTest`):
+  - a malformed `Accept` header answers 406 and doesn't count as an unexpected error;
   - request ids are set, kept when well-formed, and replaced when not;
   - health is public, and only admins see the details; liveness, readiness and info work;
   - metrics access: anonymous 401, brand 403, admin 200, Prometheus with the password 200;
@@ -65,7 +66,16 @@
   - a 500 is counted and gets a plain answer;
   - job timestamps are published.
 - **JSON logs:** checked by running with `logging.structured.format.console=ecs`. The ECS JSON line carried the request and user ids, and the 500's stack trace sat inside the JSON. I didn't keep that as an automated test, because Spring Boot sets up logging once per JVM, so its result depended on which test class ran first.
-- **Config files:** all YAML and the dashboard JSON parse. The 10 alert rules load in the YAML parser. Docker Desktop wasn't running, so the stack itself wasn't started.
+- **The stack, run locally** (`docker compose up -d prometheus alertmanager grafana`, backend on the h2 profile):
+  - the Prometheus target is up;
+  - all 10 alert rules load and evaluate, and none fire;
+  - `collab_*` metrics, job timestamps and per-endpoint request rates can be queried;
+  - Alertmanager is ready;
+  - Grafana has the Prometheus data source and the dashboard, and its queries return data.
+- **Found by running it:** Prometheus 3.1's default `Accept` header repeats `escaping=allow-utf-8` on one entry. Spring rejects that, so every scrape failed with a 500 and `ApiDown` went pending.
+  - `prometheus.yml` now sets `scrape_protocols` (OpenMetrics 1.0.0, then the classic text format), so that header is never sent.
+  - The backend answers a bad `Accept` header with 406 instead of an unexpected 500, so it no longer goes to Sentry or raises `UnexpectedErrors`.
+  - A test sends the exact header Prometheus sent.
 - **One intermittent failure:** `EmailDeliveryApiTest.reservedTestDomainsAreNeverSent` failed once in a full run and passed in the next. The setup now drains the whole email queue, and the assertion prints the queue state if it fails again.
 
 ## Before production
