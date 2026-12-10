@@ -12,6 +12,7 @@ export default [
   layout('routes/public-layout.tsx', [
     index('routes/landing.tsx'),
     route('u/:username', 'routes/creator-profile.tsx'),
+    route('pricing', 'routes/pricing.tsx'),
     route('terms', 'routes/legal.tsx', { id: 'routes/terms' }),
     route('privacy', 'routes/legal.tsx', { id: 'routes/privacy' }),
     route('refunds', 'routes/legal.tsx', { id: 'routes/refunds' }),

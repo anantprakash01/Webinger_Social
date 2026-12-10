@@ -26,6 +26,7 @@ const legal = () => import('@/features/legal/pages/LegalPages');
 const TermsPage = area(legal, 'TermsPage');
 const PrivacyPage = area(legal, 'PrivacyPage');
 const RefundsPage = area(legal, 'RefundsPage');
+const PricingPage = area(() => import('@/features/plans/pages/PricingPage'), 'PricingPage');
 
 const BrandDashboard = area(() => import('@/features/brands/pages/BrandDashboardPage'), 'BrandDashboardPage');
 const OrdersListPage = area(() => import('@/features/orders/pages/OrdersListPage'), 'OrdersListPage');
@@ -78,6 +79,7 @@ export function AppRoutes() {
         <Route path="terms" element={<TermsPage />} />
         <Route path="privacy" element={<PrivacyPage />} />
         <Route path="refunds" element={<RefundsPage />} />
+        <Route path="pricing" element={<PricingPage />} />
       </Route>
 
       {/* Auth */}
