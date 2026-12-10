@@ -9,7 +9,7 @@ import { PlatformIcon } from '@/components/creator';
 import { Button } from '@/components/ui';
 import { NICHES, PLATFORMS } from '@/lib/catalog';
 import { formatMoney } from '@/lib/money';
-import type { CreatorCard as CreatorCardType } from '@/types';
+import type { CreatorCard as CreatorCardType, CreatorSearchQuery } from '@/types';
 import { CreatorCard, CreatorCardSkeleton, CreatorGrid } from '@/features/search/components/CreatorCard';
 import { useCreatorSearch } from '@/features/search/hooks';
 
@@ -22,13 +22,18 @@ const PLATFORM_BLURB = {
   UGC: 'Ad-ready content for your channels',
 } as const;
 
+/**
+ * "relevance" without a keyword ranks by rating weighted by review count, so one 5★ review doesn't top the list.
+ * 11 = 3 for the hero cards + 8 different ones for the featured grid (no repeats; UX pass, item 18).
+ * The server fetches the same query when it renders the page (routes/landing.tsx).
+ */
+export const FEATURED_QUERY = { sort: 'relevance', size: 11, page: 0 } as const satisfies CreatorSearchQuery;
+
 export function LandingPage() {
   const { t } = useT();
   const navigate = useNavigate();
   const [q, setQ] = useState('');
-  // "relevance" without a keyword ranks by rating weighted by review count, so one 5★ review doesn't top the list.
-  // 11 = 3 for the hero cards + 8 different ones for the featured grid (no repeats; UX pass, item 18).
-  const featured = useCreatorSearch({ sort: 'relevance', size: 11, page: 0 });
+  const featured = useCreatorSearch(FEATURED_QUERY);
   const heroPicks = pickHero(featured.data?.content);
   const gridCreators = (featured.data?.content ?? []).filter((c) => !heroPicks.includes(c)).slice(0, 8);
 
@@ -46,12 +51,13 @@ export function LandingPage() {
             {t('Book creators.')} <em>{t('Pay when you approve.')}</em>
           </h1>
           <p>{t('Find vetted Instagram, TikTok, YouTube and UGC creators with prices up front. Your payment waits in escrow until you approve the work.')}</p>
-          <form className="hero-search" role="search" onSubmit={submit}>
+          {/* action + name: the search works even before the page's JavaScript has loaded (server-rendered page). */}
+          <form className="hero-search" role="search" action="/search" method="get" onSubmit={submit}>
             <label htmlFor="hero-q" className="sr-only">
               {t('Search creators')}
             </label>
             <LuSearch aria-hidden className="hero-search__icon" />
-            <input id="hero-q" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('Try “skincare”, “fitness” or “Mumbai”')} />
+            <input id="hero-q" name="q" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('Try “skincare”, “fitness” or “Mumbai”')} />
             <Button type="submit">{t('Search')}</Button>
           </form>
           <div className="hero__tags" aria-label={t('Popular niches')}>

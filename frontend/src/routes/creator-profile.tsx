@@ -10,13 +10,14 @@
  * - If the API is slow or down, the page is sent without data and the browser loads it.
  */
 import { dehydrate, HydrationBoundary, QueryClient, type DehydratedState } from '@tanstack/react-query';
-import { data, useLoaderData, type HeadersFunction, type LoaderFunctionArgs, type MetaDescriptor, type MetaFunction } from 'react-router';
+import { data, useLoaderData, type HeadersFunction, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
 import { isMock } from '@/api/client';
 import { creatorKeys } from '@/features/creators/hooks';
 import { CreatorProfilePage } from '@/features/creators/pages/CreatorProfilePage';
 import { profileDescription, profileJsonLd, profileTitle } from '@/features/creators/seo';
 import { DEFAULT_TITLE, PRODUCT } from '@/lib/documentTitle';
 import { absoluteUrl, fetchPublicApi, PUBLIC_PAGE_CACHE, siteOrigin } from '@/lib/ssr';
+import { pageMeta } from '@/lib/seoMeta';
 import type { CreatorProfile } from '@/types';
 
 interface Seo {
@@ -81,25 +82,7 @@ export const meta: MetaFunction<typeof loader> = ({ data: d }) => {
       ? [{ title: `Creator not found · ${PRODUCT}` }, { name: 'robots', content: 'noindex' }]
       : [{ title: DEFAULT_TITLE }];
   }
-  const tags: MetaDescriptor[] = [
-    { title: seo.title },
-    { name: 'description', content: seo.description },
-    { tagName: 'link', rel: 'canonical', href: seo.url },
-    { property: 'og:type', content: 'profile' },
-    { property: 'og:site_name', content: PRODUCT },
-    { property: 'og:title', content: seo.title },
-    { property: 'og:description', content: seo.description },
-    { property: 'og:url', content: seo.url },
-    { property: 'profile:username', content: seo.username },
-    { name: 'twitter:card', content: 'summary' },
-    { name: 'twitter:title', content: seo.title },
-    { name: 'twitter:description', content: seo.description },
-    { 'script:ld+json': seo.jsonLd },
-  ];
-  if (seo.image) {
-    tags.push({ property: 'og:image', content: seo.image }, { property: 'og:image:alt', content: seo.title }, { name: 'twitter:image', content: seo.image });
-  }
-  return tags;
+  return [...pageMeta({ ...seo, type: 'profile' }), { property: 'profile:username', content: seo.username }];
 };
 
 export default function CreatorProfileRoute() {
