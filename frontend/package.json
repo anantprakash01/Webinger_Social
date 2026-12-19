@@ -7,6 +7,7 @@
     "dev": "react-router dev",
     "dev:http": "react-router dev --mode http",
     "build": "tsc -b && react-router build",
+    "build:http": "tsc -b && react-router build --mode http",
     "typecheck": "tsc -b --noEmit",
     "lint": "eslint .",
     "test": "vitest run",

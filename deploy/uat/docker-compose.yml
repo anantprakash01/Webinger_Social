@@ -1,0 +1,129 @@
+# Webinger Collab UAT on a single VM (deploy/uat/README.md). From this folder:
+#   cp .env.example .env    (fill it in)    then    docker compose up -d --build
+#
+# Only Caddy is reachable from outside (80/443, HTTPS certificates automatic). Prometheus, Alertmanager and Grafana
+# listen on the VM's localhost only: open them through an SSH tunnel. Runs the API's "demo" profile: demo accounts,
+# simulated Razorpay, Simulate time and the email outbox, so testers can never pay real money.
+name: collab-uat
+
+services:
+  caddy:
+    image: caddy:2.8
+    restart: unless-stopped
+    ports: ["80:80", "443:443", "443:443/udp"]
+    environment:
+      UAT_DOMAIN: ${UAT_DOMAIN:?set UAT_DOMAIN in .env}
+      ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL in .env (Let's Encrypt contact)}
+      UAT_BASIC_AUTH_USER: ${UAT_BASIC_AUTH_USER:?set UAT_BASIC_AUTH_USER in .env}
+      UAT_BASIC_AUTH_HASH: ${UAT_BASIC_AUTH_HASH:?set UAT_BASIC_AUTH_HASH in .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on: [frontend, backend]
+
+  backend:
+    build: ../../backend
+    image: collab-api:uat
+    restart: unless-stopped
+    mem_limit: 1g
+    environment:
+      SPRING_PROFILES_ACTIVE: demo
+      DB_URL: jdbc:mysql://mysql:3306/collab?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      DB_USER: collab
+      DB_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
+      RAZORPAY_KEY_SECRET: ${RAZORPAY_KEY_SECRET:?set RAZORPAY_KEY_SECRET in .env}
+      COOKIE_SECURE: "true"
+      WEB_BASE_URL: https://${UAT_DOMAIN}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      METRICS_PASSWORD: ${METRICS_PASSWORD:?set METRICS_PASSWORD in .env}
+      # Caddy sets X-Forwarded-For/-Proto; trust it (Docker's 172.16/12 network is a trusted proxy range).
+      SERVER_FORWARD_HEADERS_STRATEGY: native
+      # Every email goes to Mailpit (https://<domain>/mailpit/), including the demo accounts'; nothing leaves the VM.
+      MAIL_ENABLED: "true"
+      MAIL_HOST: mailpit
+      MAIL_PORT: "1025"
+      MAIL_SKIP_RESERVED_DOMAINS: "false"
+      MAIL_FROM: ${MAIL_FROM:-Webinger Collab UAT <no-reply@uat.invalid>}
+      SENTRY_DSN: ${SENTRY_DSN:-}
+      SENTRY_ENVIRONMENT: uat
+      LOGGING_STRUCTURED_FORMAT_CONSOLE: ecs
+    volumes: [uploads:/data/uploads]
+    depends_on:
+      mysql: { condition: service_healthy }
+
+  frontend:
+    build: ../../frontend
+    image: collab-web:uat
+    restart: unless-stopped
+    mem_limit: 512m
+    environment:
+      API_ORIGIN: http://backend:8080
+      PUBLIC_SITE_URL: https://${UAT_DOMAIN}
+      # robots.txt disallows everything and every page says noindex: a test site must not show up in Google.
+      SITE_NOINDEX: "true"
+    depends_on: [backend]
+
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    mem_limit: 768m
+    environment:
+      MYSQL_DATABASE: collab
+      MYSQL_USER: collab
+      MYSQL_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?set DB_ROOT_PASSWORD in .env}
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_0900_ai_ci", "--default-time-zone=+00:00"]
+    volumes: [mysql-data:/var/lib/mysql]
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -u collab -p\"$$MYSQL_PASSWORD\" --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  mailpit:
+    image: axllent/mailpit:v1.21
+    restart: unless-stopped
+    environment:
+      MP_WEBROOT: /mailpit/
+      MP_MAX_MESSAGES: "5000"
+
+  prometheus:
+    image: prom/prometheus:v3.1.0
+    restart: unless-stopped
+    environment:
+      METRICS_PASSWORD: ${METRICS_PASSWORD:?set METRICS_PASSWORD in .env}
+    # Prometheus can't read environment variables in its config, so the password is written to a file first.
+    entrypoint: ["/bin/sh", "-c", "printf %s \"$$METRICS_PASSWORD\" > /tmp/metrics-password && exec /bin/prometheus --config.file=/etc/prometheus/prometheus.yml --storage.tsdb.path=/prometheus --storage.tsdb.retention.time=15d"]
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ../../backend/monitoring/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - prometheus-data:/prometheus
+    ports: ["127.0.0.1:9090:9090"]
+
+  alertmanager:
+    image: prom/alertmanager:v0.28.0
+    restart: unless-stopped
+    volumes: [../../backend/monitoring/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro]
+    ports: ["127.0.0.1:9093:9093"]
+
+  grafana:
+    image: grafana/grafana:11.4.0
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?set GRAFANA_ADMIN_PASSWORD in .env}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - ../../backend/monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ../../backend/monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    ports: ["127.0.0.1:3000:3000"]
+
+volumes:
+  caddy-data:
+  caddy-config:
+  mysql-data:
+  uploads:
+  prometheus-data:
+  grafana-data:

@@ -1,0 +1,36 @@
+# Webinger Collab UAT: HTTPS (automatic certificates), one site password, and routing to the containers.
+{
+	email {$ACME_EMAIL}
+}
+
+{$UAT_DOMAIN} {
+	encode zstd gzip
+	# A test site never belongs in search results (the web app also says so: SITE_NOINDEX).
+	header X-Robots-Tag "noindex, nofollow"
+
+	# The API and its WebSocket have no site password: the app sends its own Authorization header to the API,
+	# which would replace the browser's password. The API protects private data itself.
+	handle /api/* {
+		# Metrics are for Prometheus inside the Docker network only.
+		@metrics path /api/v1/actuator/prometheus
+		respond @metrics 404
+		reverse_proxy backend:8080
+	}
+	handle /ws {
+		rewrite * /api/v1/ws
+		reverse_proxy backend:8080
+	}
+
+	# Every page people open sits behind the UAT password.
+	handle {
+		basic_auth {
+			{$UAT_BASIC_AUTH_USER} {$UAT_BASIC_AUTH_HASH}
+		}
+		handle /mailpit* {
+			reverse_proxy mailpit:8025
+		}
+		handle {
+			reverse_proxy frontend:3000
+		}
+	}
+}

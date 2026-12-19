@@ -5,6 +5,7 @@
  * - API_ORIGIN: where the Spring Boot API is reachable from this server (default http://localhost:8080).
  * - PUBLIC_SITE_URL: the site's public address for canonical links and link previews, e.g.
  *   https://collab.webinger.in (default: the address of the incoming request).
+ * - SITE_NOINDEX: "true" on UAT and other non-production sites (see siteNoindex).
  */
 import { dehydrate, QueryClient, type DehydratedState } from '@tanstack/react-query';
 
@@ -23,6 +24,12 @@ export function fetchPublicApi(path: string, request: Request): Promise<Response
   if (forwarded) headers['X-Forwarded-For'] = forwarded;
   return fetch(`${env('API_ORIGIN') ?? 'http://localhost:8080'}${API_BASE}${path}`, { headers, signal: AbortSignal.timeout(3000) });
 }
+
+/**
+ * SITE_NOINDEX=true (UAT and other non-production sites): robots.txt disallows everything and every server-rendered
+ * page says "X-Robots-Tag: noindex, nofollow", so a test site never shows up in search results.
+ */
+export const siteNoindex = () => env('SITE_NOINDEX') === 'true';
 
 /** "https://collab.webinger.in" — no trailing slash. */
 export function siteOrigin(request: Request): string {

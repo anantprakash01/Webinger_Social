@@ -104,3 +104,9 @@ describe('sitemap and robots.txt', () => {
     expect(txt).toContain('Sitemap: https://collab.example.in/sitemap.xml');
   });
 });
+
+describe('robots.txt on a test site (SITE_NOINDEX)', () => {
+  it('disallows everything and offers no sitemap', () => {
+    expect(robotsTxt('https://uat.example.in', true)).toBe('User-agent: *\nDisallow: /\n');
+  });
+});

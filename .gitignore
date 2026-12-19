@@ -3,3 +3,6 @@
 .vscode/
 *.log
 .DS_Store
+
+# Real deployment settings (passwords): only the .env.example templates are committed.
+deploy/*/.env

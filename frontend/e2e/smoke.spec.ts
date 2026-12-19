@@ -11,7 +11,8 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 
-const HTTP = process.env.E2E_API === 'http';
+// A deployed site (E2E_BASE_URL) always runs against the real API.
+const HTTP = process.env.E2E_API === 'http' || !!process.env.E2E_BASE_URL;
 const PASSWORD = 'smoke-pass-2026';
 // The API keeps its data between runs, so each run there signs up a new creator.
 const RUN = HTTP ? Date.now().toString(36).slice(-5) : '';

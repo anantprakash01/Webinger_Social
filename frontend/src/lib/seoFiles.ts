@@ -37,6 +37,8 @@ export function sitemapXml(origin: string, urls: SitemapUrl[]): string {
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${body}\n</urlset>\n`;
 }
 
-export function robotsTxt(origin: string): string {
+/** With `noindex` (UAT), nothing may be crawled and no sitemap is offered. */
+export function robotsTxt(origin: string, noindex = false): string {
+  if (noindex) return ['User-agent: *', 'Disallow: /', ''].join('\n');
   return ['User-agent: *', 'Allow: /', ...PRIVATE.map((p) => `Disallow: ${p}`), '', `Sitemap: ${origin}/sitemap.xml`, ''].join('\n');
 }

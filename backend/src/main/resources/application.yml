@@ -102,6 +102,9 @@ app:
   google-client-id: ${GOOGLE_CLIENT_ID:}
   # Demo data and mock helpers (demo accounts, mock Google tokens, /dev/outbox). Never in production.
   demo: false
+  # Development secrets and an insecure cookie are refused at startup (SecretsCheck) unless this is true:
+  # the h2 and test profiles set it; for a local MySQL run, set APP_ALLOW_DEV_SECRETS=true.
+  allow-dev-secrets: ${APP_ALLOW_DEV_SECRETS:false}
   web-base-url: ${WEB_BASE_URL:http://localhost:5173}
   # Uploaded images (POST /files/presign). Local disk until S3 + CloudFront replace it.
   upload-dir: ${UPLOAD_DIR:./data/uploads}
@@ -138,6 +141,7 @@ spring:
     username: sa
     password:
 app:
+  allow-dev-secrets: true
   demo: true
   # The demo bar's "View as" signs in on every switch, all from one address.
   rate-limit:
@@ -156,6 +160,7 @@ spring:
     username: sa
     password:
 app:
+  allow-dev-secrets: true
   demo: true
   upload-dir: ${java.io.tmpdir}/collab-test-uploads
   jobs-enabled: false
