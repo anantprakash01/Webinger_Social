@@ -11,6 +11,7 @@
 import { isbot } from 'isbot';
 import { renderToReadableStream } from 'react-dom/server';
 import { ServerRouter, type EntryContext } from 'react-router';
+import { siteNoindex } from '@/lib/ssr';
 
 export const streamTimeout = 5_000;
 
@@ -42,5 +43,7 @@ export default async function handleRequest(request: Request, responseStatusCode
   if ((userAgent && isbot(userAgent)) || routerContext.isSpaMode) await body.allReady;
 
   responseHeaders.set('Content-Type', 'text/html; charset=utf-8');
+  // UAT and other non-production sites stay out of search engines.
+  if (siteNoindex()) responseHeaders.set('X-Robots-Tag', 'noindex, nofollow');
   return new Response(body, { headers: responseHeaders, status: responseStatusCode });
 }

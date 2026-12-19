@@ -8,4 +8,8 @@ import type { Config } from '@react-router/dev/config';
 export default {
   appDirectory: 'src',
   ssr: true,
+  // Send the whole (small) route list with the first page instead of discovering routes on demand. With on-demand
+  // discovery, signing out from a workspace sent the browser into an endless loop of /__manifest requests (two
+  // navigations to /login kept cancelling each other's lookup) and the page never left the loading screen.
+  routeDiscovery: { mode: 'initial' },
 } satisfies Config;
