@@ -1,5 +1,7 @@
 # Webinger Collab UAT on a single VM (deploy/uat/README.md). From this folder:
 #   cp .env.example .env    (fill it in)    then    docker compose up -d --build
+# Normally CI deploys instead (deploy.sh): it downloads the tested images and tags them collab-api:uat and
+# collab-web:uat, so `docker compose up -d` runs them without building anything on the VM.
 #
 # Only Caddy is reachable from outside (80/443, HTTPS certificates automatic). Prometheus, Alertmanager and Grafana
 # listen on the VM's localhost only: open them through an SSH tunnel. Runs the API's "demo" profile: demo accounts,

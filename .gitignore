@@ -6,3 +6,5 @@
 
 # Real deployment settings (passwords): only the .env.example templates are committed.
 deploy/*/.env
+# The commit a VM is running (written by deploy.sh).
+deploy/*/.deployed
