@@ -35,6 +35,12 @@ export default defineConfig({
   resolve: {
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
   },
+  // Scan every source file for packages when the dev server starts. Otherwise lazily loaded screens reveal new
+  // packages after the first page has loaded, and Vite reloads the page mid-session ("new dependencies
+  // optimized"), which broke the E2E journey on a fresh install (CI).
+  optimizeDeps: {
+    entries: ['src/**/*.{ts,tsx}', '!src/**/*.test.{ts,tsx}', '!src/test/**'],
+  },
   server: {
     port: 5173,
     // Phase 1: forward API calls to Spring Boot running on 8080
